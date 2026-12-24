@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>KJ 3D Game</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#87b5e0;touch-action:none;font-family:sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{display:block}
+  #hud{position:fixed;top:10px;left:10px;right:10px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+  #task{font-size:17px;font-weight:bold}
+  #msg{margin-top:4px}
+  .hp{display:inline-block;margin-top:6px;margin-right:10px}
+  #pad{position:fixed;left:18px;bottom:28px;width:130px;height:130px;border-radius:50%;background:#0004;border:2px solid #fff8;touch-action:none}
+  #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#fffc}
+  button{border:0;background:#fffd;font-size:15px;touch-action:none}
+  #act{position:fixed;right:14px;bottom:28px;display:grid;grid-template-columns:68px 68px;gap:10px}
+  #act button{width:68px;height:68px;border-radius:50%}
+  #ctx{position:fixed;left:10px;right:76px;bottom:180px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  #ctx button{padding:12px 16px;border-radius:24px;background:#ffd54a;font-weight:bold}
+  #sprint.on{background:#ffd54a}
+  #help{position:fixed;inset:0;background:#000d;color:#fff;padding:22px;overflow:auto;line-height:1.7;z-index:5;touch-action:pan-y}
+  #help button{width:100%;padding:14px;border-radius:24px;font-weight:bold;margin-top:12px}
+  #face{position:fixed;right:14px;top:110px;display:flex;flex-direction:column;gap:8px}
+  #face button{width:46px;height:46px;border-radius:50%;font-size:20px}
+  #map{position:fixed;left:10px;top:100px;width:130px;height:130px;border-radius:50%;border:2px solid #fff;z-index:2}
+  #map.big{width:88vw;height:88vw;left:6vw;border-radius:16px;z-index:5}
+  #alt{position:fixed;left:14px;top:245px;display:none;flex-direction:column;gap:10px}
+  #alt button{width:54px;height:54px;border-radius:50%;font-size:22px}
+  #fly.on,#suit.on{background:#ffd54a}
+  .bar{position:fixed;left:0;right:0;height:0;background:#000;transition:height .25s;pointer-events:none;z-index:3}
+  body.cine .bar{height:11vh}
+  #dlg{position:fixed;left:12px;right:12px;bottom:2vh;text-align:center;color:#ffd54a;font:bold 19px sans-serif;text-shadow:0 2px 4px #000;z-index:4;pointer-events:none}
+  #boom{position:fixed;left:0;right:0;top:28%;text-align:center;color:#ffd54a;font:900 54px sans-serif;-webkit-text-stroke:2px #b00;transform:rotate(-8deg);z-index:4;pointer-events:none}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div class="bar" style="top:0"></div><div class="bar" style="bottom:0"></div><div id="boom"></div><div id="dlg"></div>
+<div id="hud">
+  <div id="task">लोड हो रहा है...</div>
+  <div id="msg"></div>
+  <span class="hp" id="hp"></span><span class="hp" id="ehp"></span>
+</div>
+<div id="face"><button id="happy">😊</button><button id="angry">😠</button><button id="talk">🗣️</button><button id="q">❓</button><button id="fly">🦸</button><button id="suit">🔥</button><button id="music">🎵</button></div>
+<canvas id="map" width="260" height="260"></canvas>
+<div id="alt"><button id="up">⬆️</button><button id="down">⬇️</button></div>
+<div id="ctx"></div>
+<div id="help">
+  <b>कैसे खेलें</b><br>
+  🕹️ बाईं तरफ़ जॉयस्टिक: चलना<br>
+  🏃 दौड़ो: एक बार दबाने पर दौड़े, दोबारा दबाने पर रुके<br>
+  ⤴️ कूदो, 👊 मुक्का, 🦵 लात<br>
+  🟡 किसी जगह के पास जाने पर पीले बटन दिखेंगे<br>
+  🦸 उड़ो (⬆️ ⬇️ दबाकर रखें), 🔥 फायर सूट<br>
+  🏠 मिशन: सूट पहनकर, उड़कर जलते घर की छत से आदमी को बचाओ<br>
+  🚗 गाड़ी के पास जाकर चलाएँ, 🏠 घर में जाकर 💬 बात करें<br>
+  🚌 बस / 🚤 नाव: बैठो → ▶️ चालू करो → पहुँचने पर उतरो<br>
+  👕 कपड़ों की दुकान, ☕ चाय की टपरी, 🥙 पानीपूरी का ठेला<br>
+  🟨 गुलाबी खंभा अगला टास्क दिखाता है
+  <button id="go">खेल शुरू करें</button>
+</div>
+<div id="pad"><div id="knob"></div></div>
+<div id="act">
+  <button id="jump">⤴️<br>कूदो</button><button id="punch">👊<br>मुक्का</button>
+  <button id="kick">🦵<br>लात</button><button id="sprint">🏃<br>दौड़ो</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+
+const $ = id => document.getElementById(id);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5e0);
+scene.fog = new THREE.Fog(0x87b5e0, 30, 110);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 250);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.castShadow = true;
+scene.add(sun, sun.target);
+
+function mesh(geo, color, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color }));
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+const box = (w, h, d, c, x, y, z, p) => mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z, p);
+const ball = (r, c, x, y, z, p) => mesh(new THREE.SphereGeometry(r, 16, 12), c, x, y, z, p);
+
+// ---- દુનિયા: જમીન, પાણી, ટાપુ ----
+box(200, 1, 133, 0x6a8f4e, 0, -0.5, 33);        // જમીન (z = -33.5 સુધી)
+box(200, 1, 120, 0x2f7fc1, 0, -0.85, -93.5);    // પાણી
+box(24, 1, 16, 0xd9c27a, 40, -0.48, -82);       // ટાપુ
+box(4, 0.2, 3, 0x8b5a2b, 40, 0.02, -34);        // ઘાટ
+box(56, 0.05, 6, 0x444444, 20, 0.02, -24);      // રસ્તો
+for (let x = -4; x < 46; x += 4) box(2, 0.02, 0.2, 0xffffff, x, 0.06, -24);
+
+const walls = [];
+for (let i = 0; i < 70; i++) {
+  const x = Math.random() * 140 - 70, z = Math.random() * 90 - 25;
+  if ((x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
+  const h = 3 + Math.random() * 7;
+  box(3, h, 3, new THREE.Color().setHSL(Math.random(), 0.3, 0.6), x, h / 2, z);
+  walls.push({ x, z });
+}
+
+// ફૂડ સ્ટોલ
+box(2.4, 1, 1, 0xb5452f, 0, 0.5, -11);
+box(2.8, 0.15, 1.6, 0xffcc33, 0, 2.5, -11);
+for (const x of [-1.2, 1.2]) box(0.1, 2.5, 0.1, 0x663311, x, 1.25, -11.5);
+const burger = new THREE.Group();
+burger.position.set(0, 1.12, -10.8);
+scene.add(burger);
+ball(0.18, 0xe0a050, 0, 0.12, 0, burger).scale.y = 0.6;
+mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 16), 0x6b3a1f, 0, 0.04, 0, burger);
+mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 16), 0xe0a050, 0, -0.04, 0, burger);
+
+// चायની લારી, पानीपूरी, કપડાંની દુકાન
+function stall(x, z, color, roof) {
+  box(2.2, 0.9, 0.9, color, x, 0.45, z);
+  box(2.6, 0.12, 1.5, roof, x, 2.5, z);
+  for (const d of [-1.1, 1.1]) box(0.08, 2.5, 0.08, 0x663311, x + d, 1.25, z - 0.45);
+}
+stall(-9, -3, 0x8b5a2b, 0x2a9d8f);
+mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.32, 16), 0xbbbbbb, -9.6, 1.06, -3);
+box(0.5, 0.55, 0.5, 0x5c3317, -8.4, 0.28, -1.6);   // સ્ટૂલ
+stall(-9, -12, 0x1d70b8, 0xff6b35);
+for (let i = 0; i < 9; i++) ball(0.09, 0xd99a3d, -9.7 + (i % 5) * 0.17, 0.98 + (i > 4 ? 0.1 : 0), -11.9);
+mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.3, 16), 0x3a7d44, -8.4, 1.05, -12);
+box(5, 3, 0.2, 0xf4a6c0, 10, 1.5, -5);             // દુકાનની દીવાલ
+box(5.4, 0.2, 2, 0x7b2cbf, 10, 3.1, -4.2);
+[0xd62828, 0xffca3a, 0x2a9d8f, 0x222222].forEach((c, i) => box(0.6, 0.8, 0.08, c, 8.5 + i, 1.7, -4.85));
+
+// હાથમાં પકડવાની વસ્તુઓ
+const foods = { burger: new THREE.Group(), chai: new THREE.Group(), puri: new THREE.Group() };
+ball(0.07, 0xe0a050, 0, 0.02, 0, foods.burger).scale.y = 0.6;
+mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.025, 16), 0x6b3a1f, 0, -0.01, 0, foods.burger);
+mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.09, 16), 0xf5f5f5, 0, 0, 0, foods.chai);
+mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.005, 16), 0x8a5a2b, 0, 0.046, 0, foods.chai);
+ball(0.045, 0xd99a3d, 0, 0, 0, foods.puri);
+foods.burger.scale.setScalar(0.75);
+for (const f of Object.values(foods)) { f.visible = false; scene.add(f); }
+
+// બસ (ખુલ્લી, જેથી અંદર કેરેક્ટર દેખાય)
+const bus = new THREE.Group();
+bus.position.set(0, 0, -24);
+scene.add(bus);
+box(6, 0.3, 2.4, 0xd62828, 0, 0.45, 0, bus);
+box(6, 0.2, 2.4, 0xd62828, 0, 2.75, 0, bus);
+for (const x of [-2.9, -1, 1, 2.9]) for (const z of [-1.15, 1.15]) box(0.12, 2.2, 0.12, 0xf7b801, x, 1.6, z, bus);
+box(6, 0.5, 0.1, 0xf7b801, 0, 0.85, -1.15, bus);
+for (const x of [-2, 2]) for (const z of [-1.2, 1.2])
+  mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 20), 0x222222, x, 0.4, z, bus).rotation.x = Math.PI / 2;
+
+// હોડી
+const boat = new THREE.Group();
+boat.position.set(40, -0.2, -37);
+scene.add(boat);
+box(2, 0.3, 3.6, 0x8b5a2b, 0, 0, 0, boat);
+for (const x of [-1, 1]) box(0.15, 0.55, 3.6, 0xa0522d, x, 0.3, 0, boat);
+box(2, 0.55, 0.15, 0xa0522d, 0, 0.3, 1.8, boat);
+box(1.8, 0.1, 0.4, 0x5c3317, 0, 0.45, 0.4, boat);
+
+// ખજાનો
+const chest = new THREE.Group();
+chest.position.set(40, 0, -85);
+scene.add(chest);
+box(1.2, 0.7, 0.8, 0x8b4513, 0, 0.35, 0, chest);
+box(1.25, 0.2, 0.85, 0xffd700, 0, 0.8, 0, chest);
+
+// લક્ષ્ય બતાવતો થાંભલો
+const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 14, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xff2bbd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+scene.add(beacon);
+
+// ---- કેરેક્ટરનાં હાડકાં ----
+const X = V(1, 0, 0);
+function makeActor(model) {
+  const root = new THREE.Group();
+  root.add(model);
+  scene.add(root);
+  root.updateMatrixWorld(true);
+  const bones = {}, faces = [];
+  model.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+    if (o.morphTargetDictionary) faces.push(o);
+  });
+  for (const n of ['Spine1', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand',
+                   'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg']) {
+    const b = model.getObjectByName(n);
+    bones[n] = { b, rest: b.quaternion.clone(), parent: b.parent.getWorldQuaternion(new THREE.Quaternion()), axis: X };
+  }
+  const pos = n => bones[n].b.getWorldPosition(V(0, 0, 0));
+  for (const side of ['Left', 'Right']) {
+    const arm = bones[side + 'Arm'], fore = bones[side + 'ForeArm'];
+    const upper = pos(side + 'ForeArm').sub(pos(side + 'Arm')).normalize();
+    const lower = pos(side + 'Hand').sub(pos(side + 'ForeArm')).normalize();
+    const s = Math.sign(upper.x);
+    // ખભાથી હાથ સીધો નીચે, શરીરની નજીક
+    arm.down = new THREE.Quaternion().setFromUnitVectors(upper, V(s * 0.11, -1, 0).normalize());
+    // કોણી પણ સીધી, અને આગળની તરફ જ વળે
+    fore.down = new THREE.Quaternion().setFromUnitVectors(
+      lower.applyQuaternion(arm.down), V(s * 0.03, -1, 0.05).normalize());
+    const inv = arm.down.clone().invert();
+    fore.down.premultiply(inv).multiply(arm.down);
+    fore.axis = X.clone().applyQuaternion(inv);
+  }
+  return { root, bones, faces, phase: 0, gait: 0, run: 0, attack: null, t: 0, hp: 100 };
+}
+function bend(a, name, angle) {
+  const j = a.bones[name];
+  const q = new THREE.Quaternion().setFromAxisAngle(j.axis, angle);
+  if (j.down) q.multiply(j.down);
+  j.b.quaternion.copy(j.parent).invert().multiply(q).multiply(j.parent).multiply(j.rest);
+}
+// pose: speed 0 = ઊભા, 1 = चायલવું, 2 = દોડવું
+function animate(a, dt, speed, pose) {
+  a.gait += ((speed ? 1 : 0) - a.gait) * Math.min(1, dt * 8);
+  a.run += ((speed === 2 ? 1 : 0) - a.run) * Math.min(1, dt * 6);
+  if (speed) a.phase += dt * (speed === 2 ? 10 : 6.8);
+  const body = a.root.children[0];
+  a.y0 ??= body.position.y;
+  body.position.y = a.y0 + (pose ? 0 : (Math.abs(Math.cos(a.phase)) - 0.6) * (0.035 + 0.04 * a.run) * a.gait);
+  const g = a.gait, r = a.run, leg = (0.45 + 0.2 * r) * g;
+  const ang = {};
+  for (const [side, p] of [['Left', a.phase], ['Right', a.phase + Math.PI]]) {
+    ang[side + 'UpLeg'] = -Math.sin(p) * leg;
+    ang[side + 'Leg'] = (0.08 + Math.max(0, Math.cos(p)) ** 2 * (0.95 + 0.7 * r)) * g;
+    ang[side + 'Arm'] = Math.sin(p) * leg * 0.55;
+    ang[side + 'ForeArm'] = -(0.12 + (Math.max(0, -Math.sin(p)) * 0.35 + 0.9 * r) * g);
+  }
+  ang.Spine1 = (0.04 + 0.13 * r) * g;
+  const both = (part, v) => { ang['Left' + part] = v; ang['Right' + part] = v; };
+  if (pose === 'jump') { both('UpLeg', -0.7); both('Leg', 1.1); both('Arm', -0.9); }
+  if (pose === 'sit') { both('UpLeg', -1.5); both('Leg', 1.5); both('Arm', -0.35); both('ForeArm', -0.8); }
+  if (pose === 'fly') { both('UpLeg', 0); both('Leg', 0.1); both('Arm', speed ? -2.9 : -0.2); both('ForeArm', -0.1); ang.Spine1 = 0; }
+  if (pose === 'wave') { both('Arm', -2.6); both('ForeArm', -0.4 - 0.5 * Math.abs(Math.sin(performance.now() / 200))); }
+  if (pose === 'eat') { ang.RightArm = -0.6; ang.RightForeArm = -2.1 + Math.sin(performance.now() / 150) * 0.15; }
+  if (a.attack) {
+    a.t += dt;
+    const k = Math.sin(Math.min(1, a.t / 0.4) * Math.PI);
+    if (a.attack === 'punch') { ang.RightArm = -1.5 * k; ang.RightForeArm = -1.4 * (1 - k); ang.LeftArm = -0.5; ang.LeftForeArm = -1.8; }
+    else { ang.RightUpLeg = -1.6 * k; ang.RightLeg = 0.3 * (1 - k); ang.Spine1 = -0.2 * k; }
+    if (a.t > 0.4) a.attack = null;
+  }
+  for (const n in ang) bend(a, n, ang[n]);
+}
+
+// હાડકાને જોઈતી દિશામાં ફેરવવું
+function aim(bone, child, dir, k) {
+  bone.updateWorldMatrix(true, true);
+  const cur = child.getWorldPosition(V(0, 0, 0)).sub(bone.getWorldPosition(V(0, 0, 0))).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(cur, dir.clone().normalize())
+    .multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  q.premultiply(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+  bone.quaternion.slerp(q, k);
+}
+// જમણો હાથ target સુધી લઈ જવો
+function reach(a, target, k) {
+  const up = a.bones.RightArm.b, fore = a.bones.RightForeArm.b, hand = a.bones.RightHand.b;
+  a.root.updateMatrixWorld(true);
+  const S = up.getWorldPosition(V(0, 0, 0)), E = fore.getWorldPosition(V(0, 0, 0)), H = hand.getWorldPosition(V(0, 0, 0));
+  const l1 = S.distanceTo(E), l2 = E.distanceTo(H);
+  const to = target.clone().sub(S);
+  const d = THREE.MathUtils.clamp(to.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.01);
+  to.normalize();
+  const r = a.root.rotation.y;
+  const pole = V(-Math.cos(r) * 0.3, -1, Math.sin(r) * 0.3);   // કોણી નીચે અને થોડી બહાર
+  pole.addScaledVector(to, -pole.dot(to)).normalize();
+  const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const elbow = S.clone().addScaledVector(to, along).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+  aim(up, fore, elbow.clone().sub(S), k);
+  up.updateWorldMatrix(true, true);
+  aim(fore, hand, S.clone().addScaledVector(to, d).sub(fore.getWorldPosition(V(0, 0, 0))), k);
+}
+
+// ---- કપડાં ----
+const shirtColors = [null, 0xd62828, 0x222222, 0xffca3a, 0x2a9d8f, 0x3a86ff];
+const pantColors = [null, 0x1a1a1a, 0xb59a6a, 0xdddddd, 0x5a2a27];
+const wear = { s: { value: new THREE.Color() }, p: { value: new THREE.Color() }, on: { value: new THREE.Vector2() } };
+let look = { shirt: 0, pant: 0 }, saved = null;
+function dress() {
+  wear.on.value.set(look.shirt ? 1 : 0, look.pant ? 1 : 0);
+  if (look.shirt) wear.s.value.set(shirtColors[look.shirt]);
+  if (look.pant) wear.p.value.set(pantColors[look.pant]);
+  if (suit) { wear.on.value.set(1, 1); wear.s.value.set(0xe63000); wear.p.value.set(0x14286e); }
+}
+let suit = false, flying = false, lift = 0, cape, victim, rescue = 'wait';
+
+// ---- સળગતું ઘર ----
+const HX = 22, HZ = -6, SAFE_DIST = 6;
+box(3.8, 4.6, 3.8, 0x9c6644, HX, 2.3, HZ);
+box(4.2, 0.25, 4.2, 0x5c3317, HX, 4.72, HZ);
+for (const x of [-1, 1]) box(0.8, 0.9, 0.05, 0x331100, HX + x, 2.6, HZ + 1.93);
+walls.push({ x: HX, z: HZ });
+const flames = [[-1.7,4.8,1.7],[1.7,4.8,1.7],[-1.7,4.8,-1.7],[1.7,4.8,-1.7],[0,4.8,-1.8],[-1,2.9,2],[1,2.9,2]].map(([x, y, z], i) => {
+  const f = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff5a00 : 0xffb000, transparent: true, opacity: 0.85 }));
+  f.position.set(HX + x, y + 0.5, HZ + z); scene.add(f); return f;
+});
+function setupOutfit(model, waist, ankle) {
+  model.updateMatrixWorld(true);
+  model.traverse(o => {
+    if (!o.isSkinnedMesh || !(o.name.toLowerCase().includes('outfit') || o.parent.name === 'outfit')) return;
+    const n = o.geometry.attributes.position.count, h = new Float32Array(n), v = V(0, 0, 0);
+    for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); h[i] = v.applyMatrix4(o.matrixWorld).y; }
+    o.geometry.setAttribute('height', new THREE.BufferAttribute(h, 1));
+    o.material = o.material.clone();
+    o.material.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { shirtC: wear.s, pantC: wear.p, wearOn: wear.on });
+      sh.vertexShader = 'attribute float height; varying float vH;\n' +
+        sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vH = height;');
+      sh.fragmentShader = 'uniform vec3 shirtC, pantC; uniform vec2 wearOn; varying float vH;\n' +
+        sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          if (vH > ${waist.toFixed(3)} && wearOn.x > 0.5) diffuseColor.rgb = shirtC * clamp(lum * 2.0, 0.25, 1.2);
+          else if (vH > ${ankle.toFixed(3)} && vH <= ${waist.toFixed(3)} && wearOn.y > 0.5) diffuseColor.rgb = pantC * clamp(0.6 + lum * 4.0, 0.6, 1.2);`);
+    };
+  });
+}
+
+// ---- ચહેરો અને અવાજ ----
+const shapes = { happy: ['mouthsmile', 'cheeksquint'], angry: ['browdown', 'nosesneer', 'mouthfrown', 'eyesquint'] };
+let mood = null, moodUntil = 0, closeUntil = 0, talking = false;
+const setMood = (m, ms = 3000) => { mood = m; moodUntil = performance.now() + ms; };
+function updateFace(a, dt, m, speaking, chewing) {
+  for (const f of a.faces) for (const [key, i] of Object.entries(f.morphTargetDictionary)) {
+    const k = key.toLowerCase();
+    let target = m && shapes[m].some(n => k.includes(n)) ? 0.8 : 0;
+    if (speaking && k === 'jawopen') target = 0.15 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
+    if (chewing && k === 'jawopen') target = 0.22 * Math.abs(Math.sin(performance.now() / 120));
+    if (chewing && (k === 'mouthleft' || k === 'mouthright')) target = Math.max(0, Math.sin(performance.now() / 240) * (k === 'mouthleft' ? 0.35 : -0.35));
+    f.morphTargetInfluences[i] += (target - f.morphTargetInfluences[i]) * Math.min(1, dt * 10);
+  }
+}
+function say(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'hi-IN';
+  u.pitch = 0.8;
+  u.onstart = () => talking = true;
+  u.onend = u.onerror = () => talking = false;
+  speechSynthesis.speak(u);
+}
+
+// ---- વિલન અને ફિલ્મી ફાઇટ ----
+const VHP = 200;
+let slowUntil = 0, cineUntil = 0, boomUntil = 0, shake = 0, combo = 0, hit = null, met = false, dhamakaAt = 0, audio;
+const kv = V(0, 0, 0);
+let kvy = 0;
+const bits = [];
+function villainLook(a) {
+  a.root.updateMatrixWorld(true);
+  const bone = n => a.root.getObjectByName(n), at = n => bone(n).getWorldPosition(V(0, 0, 0));
+  const head = bone('Head'), l = at('LeftEye'), r = at('RightEye'), e = l.clone().add(r).multiplyScalar(0.5);
+  const wear = (m, b = head) => b.attach(m);
+  for (const p of [l, r]) wear(box(0.048, 0.03, 0.012, 0x050505, p.x, p.y, p.z + 0.03));
+  wear(box(0.03, 0.006, 0.008, 0x050505, e.x, e.y + 0.008, e.z + 0.032));
+  for (const d of [-1, 1]) wear(box(0.045, 0.014, 0.014, 0x0a0503, e.x + d * 0.022, e.y - 0.07, e.z + 0.035)).rotation.z = -d * 0.35;
+  const n = at('Neck');
+  const chain = mesh(new THREE.TorusGeometry(0.085, 0.009, 8, 32), 0xffc400, n.x, n.y - 0.03, n.z + 0.035);
+  chain.rotation.x = Math.PI / 2 + 0.45;
+  wear(chain, bone('Spine2'));
+  a.root.scale.setScalar(1.12);
+}
+function thump(big) {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  audio ||= new C(); audio.resume();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime, len = big ? 0.6 : 0.18;
+  o.type = 'square';
+  o.frequency.setValueAtTime(big ? 140 : 190, t); o.frequency.exponentialRampToValueAtTime(30, t + len);
+  g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+function cine(ms, line) {
+  cineUntil = slowUntil = performance.now() + ms;
+  $('dlg').textContent = line;
+  document.body.classList.add('cine');
+}
+function land() {
+  const { damage, big } = hit; hit = null;
+  const e = enemy.root.position, d = e.clone().sub(player.root.position).setY(0).normalize();
+  enemy.hp = Math.max(0, enemy.hp - damage);
+  const ko = !enemy.hp;
+  kv.copy(d).multiplyScalar(ko ? 8 : big ? 6 : 2);
+  kvy = ko ? 6 : big ? 4.5 : 0;
+  enemy.cool = big ? 2.5 : 1;
+  shake = big ? 0.25 : 0.08;
+  thump(big);
+  $('boom').textContent = ko ? 'खेल खत्म!' : big ? 'धड़ाम!' : 'ढिशूम!';
+  boomUntil = performance.now() + (big ? 1400 : 400);
+  for (let i = 0; i < (big ? 24 : 7); i++) {
+    const m = box(0.09, 0.09, 0.09, i % 2 ? 0xffc400 : 0xc2a878, e.x, i % 2 ? 1.3 : 0.1, e.z);
+    bits.push({ m, v: V(Math.random() * 6 - 3, Math.random() * 5, Math.random() * 6 - 3), life: 1.2 });
+  }
+  if (big) cine(ko ? 3500 : 1800, ko ? 'हीरो: "अब इस मोहल्ले में सिर्फ़ शांति चलेगी!"' : '');
+  if (ko) { say2('शाबाश! विलेन कालिया हार गया।'); next('अब इस मोहल्ले में सिर्फ़ शांति चलेगी!'); }
+}
+function updateFight(dt, real, now) {
+  if (hit && (player.t >= 0.2 || !player.attack)) land();
+  const e = enemy.root.position;
+  if (!blocked(e.x + kv.x * dt, e.z)) e.x += kv.x * dt;
+  if (!blocked(e.x, e.z + kv.z * dt)) e.z += kv.z * dt;
+  kv.multiplyScalar(Math.max(0, 1 - 2.5 * dt));
+  kvy -= 12 * dt;
+  e.y = Math.max(enemy.hp ? 0 : 0.15, e.y + kvy * dt);
+  if (e.y <= 0.15 && kvy < 0) kvy = 0;
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const b = bits[i];
+    b.life -= dt; b.v.y -= 9 * dt;
+    b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += 6 * dt;
+    if (b.life < 0) { scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); bits.splice(i, 1); }
+  }
+  shake *= Math.max(0, 1 - 6 * real);
+  if (now > boomUntil) $('boom').textContent = '';
+  if (now > cineUntil) { document.body.classList.remove('cine'); $('dlg').textContent = ''; }
+  if (!met && step === 1 && state === 'free' && e.distanceTo(player.root.position) < 7) {
+    met = true; setRun(false);
+    const line = 'इस इलाके में सिर्फ़ कालिया का राज चलता है!';
+    cine(3000, 'कालिया: "' + line + '"');
+    say(line);
+  }
+}
+function fightCamera(p, now) {
+  if (now < cineUntil) {
+    const e = enemy.root.position, mid = p.clone().lerp(e, 0.6);
+    const a = Math.atan2(e.x - p.x, e.z - p.z) + 1.25 + (cineUntil - now) * 0.00025;
+    const d = 2.6 + p.distanceTo(e) * 0.6;
+    camera.position.set(mid.x + Math.sin(a) * d, 1.1, mid.z + Math.cos(a) * d);
+    camera.lookAt(mid.x, 1.1 + e.y * 0.4, mid.z);
+  }
+  camera.position.x += (Math.random() - 0.5) * shake;
+  camera.position.y += (Math.random() - 0.5) * shake;
+}
+
+// ---- ગેમ ----
+function drawMap(target) {
+  const c = $('map'), g = c.getContext('2d'), p = player.root.position;
+  const big = c.classList.contains('big'), k = big ? 1.7 : 3;
+  const cx = big ? 10 : p.x, cz = big ? -40 : p.z;
+  const X2 = x => 130 + (x - cx) * k, Z2 = z => 130 + (z - cz) * k;
+  const rect = (x, z, w, d, col) => { g.fillStyle = col; g.fillRect(X2(x - w / 2), Z2(z - d / 2), w * k, d * k); };
+  const dot = (x, z, col, r = 7) => { g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X2(x), Z2(z), r, 0, 7); g.fill(); g.stroke(); };
+  rect(cx, cz, 400, 400, '#2f7fc1');
+  rect(0, 33, 200, 133, '#6a8f4e'); rect(40, -82, 24, 16, '#d9c27a'); rect(40, -34, 4, 3, '#8b5a2b');
+  rect(20, -24, 56, 6, '#444'); rect(18, 3, 62, 5, '#444');
+  for (const c of cars) dot(c.g.position.x, c.g.position.z, '#1565c0', 5);
+  for (const w of walls) rect(w.x, w.z, 3, 3, '#cfcfd6');
+  for (const o of solids) rect(o[0], o[1], o[2] * 2, o[3] * 2, '#ffcc33');
+  rect(bus.position.x, bus.position.z, 6, 2.4, '#d62828');
+  if (rescue === 'wait') dot(HX, HZ, '#ff7a00');
+  if (enemy.hp > 0) dot(enemy.root.position.x, enemy.root.position.z, '#e00000', 5);
+  if (target) {
+    g.strokeStyle = '#ff2bbd'; g.lineWidth = 5; g.setLineDash([9, 6]);
+    g.beginPath(); g.moveTo(X2(p.x), Z2(p.z)); g.lineTo(X2(target.x), Z2(target.z)); g.stroke(); g.setLineDash([]);
+    let dx = X2(target.x) - 130, dz = Z2(target.z) - 130;
+    const m = Math.min(1, (big ? 180 : 115) / Math.hypot(dx, dz));
+    dot(cx + dx * m / k, cz + dz * m / k, '#ff2bbd', 10);
+  }
+  g.save(); g.translate(X2(p.x), Z2(p.z)); g.rotate(-player.root.rotation.y);
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, 12); g.lineTo(-8, -9); g.lineTo(0, -4); g.lineTo(8, -9); g.closePath(); g.fill(); g.stroke(); g.restore();
+}
+$('map').onclick = () => $('map').classList.toggle('big');
+// ---- सड़क, गाड़ियाँ, सोसायटी ----
+const solids = [[0, -11, 1.35, 0.65], [-9, -3, 1.3, 0.75], [-9, -12, 1.3, 0.75], [10, -5, 2.7, 0.3]];
+box(62, 0.05, 5, 0x444444, 18, 0.03, 3);
+const cars = [[0x1565c0, -6, 1.9, 1], [0xc62828, 30, 4.1, -1]].map(([color, x, z, dir]) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = dir * Math.PI / 2; scene.add(g);
+  box(1.5, 0.45, 2.8, color, 0, 0.55, 0, g);
+  box(1.4, 0.45, 0.08, 0x99ccee, 0, 1, 0.55, g);
+  for (const a of [-0.75, 0.75]) for (const b of [-0.9, 0.9]) box(0.25, 0.6, 0.6, 0x111111, a, 0.3, b, g);
+  return { g, dir };
+});
+let car = null, cockpit = true;
+new GLTFLoader().loadAsync('sedan.glb').then(({ scene: m }) => cars.forEach((c, i) => {
+  const copy = m.clone();
+  copy.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = o.material.name !== 'glass';
+    if (o.material.name === 'body' && i) { o.material = o.material.clone(); o.material.color.set(0x9ea4ad); }
+  });
+  c.g.clear(); c.g.add(copy); c.steer = copy.getObjectByName('steer');
+}));
+function seat(on) {
+  player.root.scale.setScalar(on ? 0.78 : 1);
+  player.root.children[0].position.x = on ? -0.45 : 0;
+  player.root.visible = true;
+}
+const homes = [29, 37, 45].map((x, i) => {
+  const z = -11, col = [0xe9c46a, 0x90caf9, 0xf4a6c0][i];
+  for (const [w, d, ox, oz] of [[5, 0.2, 0, -2.5], [0.2, 5, -2.5, 0], [0.2, 5, 2.5, 0], [1.7, 0.2, -1.65, 2.5], [1.7, 0.2, 1.65, 2.5]]) {
+    box(w, 2.2, d, col, x + ox, 1.1, z + oz);
+    solids.push([x + ox, z + oz, w / 2, d / 2]);
+  }
+  return { x, z, n: 0, lines: [
+    ['आइए आइए! हमारी सोसायटी में आपका स्वागत है।', 'चाय पीकर जाइए।'],
+    ['अरे, आप तो हमारे सुपर हीरो हैं!', 'बच्चे आपके बड़े फ़ैन हैं।'],
+    ['सड़क पर गाड़ी ध्यान से चलाना।', 'फिर मिलने आइएगा।']][i] };
+});
+function chat(h) {
+  const line = h.lines[h.n++ % 2];
+  // आवाज़ न चले तो भी बातचीत स्क्रीन पर दिखे
+  say2('आप: नमस्ते! आप कैसे हैं? 💬 पड़ोसी: ' + line, 6000);
+  say('नमस्ते! आप कैसे हैं? ... ' + line);
+}
+const tasks = [
+  { text: 'टास्क 1: फ़ूड स्टॉल पर जाकर बर्गर खाओ', at: V(0, 0, -9.8) },
+  { text: 'टास्क 2: विलेन कालिया से लड़ो (👊 🦵 💥)', at: V(12, 0, -14) },
+  { text: 'टास्क 3: बस में बैठकर घाट तक जाओ', at: V(0, 0, -22) },
+  { text: 'टास्क 4: नाव में बैठकर टापू पर जाओ', at: V(40, 0, -34) },
+  { text: 'टास्क 5: खज़ाना खोलो', at: V(40, 0, -83.5) },
+  { text: '🏆 आप गेम जीत गए!', at: null }
+];
+let player, enemy, step = 0, vy = 0, state = 'free', note = '', noteUntil = 0;
+let moving = false, running = false, meal = null, chewing = false;
+const menu = {
+  burger: { bites: 3, gu: 'बर्गर', hi: 'खाना बहुत अच्छा था!' },
+  chai: { bites: 4, gu: 'चाय', hi: 'वाह, क्या कड़क चाय है!' },
+  puri: { bites: 5, gu: 'पानीपूरी', hi: 'पानीपूरी बहुत तीखी और मज़ेदार थी!' }
+};
+const say2 = (gu, ms = 2500) => { note = gu; noteUntil = performance.now() + ms; };
+function next(hindi) {
+  step++;
+  setMood('happy');
+  say(hindi);
+}
+
+new GLTFLoader().load('character.glb', gltf => {
+  const model = gltf.scene;
+  model.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(model).getSize(V(0, 0, 0));
+  model.scale.multiplyScalar(1.83 / size.y);
+
+  const foe = clone(model);
+  foe.traverse(o => {
+    if (o.isMesh && o.name.toLowerCase().includes('outfit') || o.parent?.name === 'outfit') {
+      o.material = o.material.clone();
+      o.material.color.set(0x3a1010);
+    }
+  });
+  const waist = model.getObjectByName('Hips').getWorldPosition(V(0, 0, 0)).y + 0.03;
+  const person = clone(model);
+  person.traverse(o => {
+    if (o.isMesh && (o.name.toLowerCase().includes('outfit') || o.parent?.name === 'outfit')) {
+      o.material = o.material.clone(); o.material.color.set(0x7dd87d);
+    }
+  });
+  setupOutfit(model, waist, 0.13);
+  victim = makeActor(person);
+  victim.root.position.set(HX, 4.85, HZ + 0.8);
+  for (const h of homes) {
+    h.who = makeActor(clone(person));
+    h.who.root.position.set(h.x, 0, h.z - 1);
+  }
+  player = makeActor(model);
+  enemy = makeActor(foe);
+  player.root.rotation.order = 'YXZ';
+  cape = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ color: 0xc1121f, side: THREE.DoubleSide }));
+  cape.position.set(0, 1.48, -0.17); cape.visible = false; player.root.add(cape);
+  villainLook(enemy);
+  enemy.hp = VHP;
+  enemy.root.position.set(12, 0, -14);
+  window.game = { player, enemy, bus, boat, foods, get chewing() { return chewing; }, get step() { return step; }, get state() { return state; } };
+}, e => {
+  if (e.total) $('task').textContent = 'लोड हो रहा है... ' + Math.round(e.loaded / e.total * 100) + '%';
+}, () => { $('task').textContent = 'character.glb लोड नहीं हुआ। देखें कि फ़ाइल index.html के साथ रखी है या नहीं।'; });
+
+// ---- કંટ્રોલ ----
+const stick = { x: 0, y: 0 };
+let finger = null, sprint = false;
+const pad = $('pad'), knob = $('knob');
+function moveStick(e) {
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width / 2) / 50, y = (e.clientY - r.top - r.height / 2) / 50;
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  stick.x = x; stick.y = y;
+  knob.style.transform = `translate(${x * 40}px, ${y * 40}px)`;
+}
+function release(e) {
+  if (e.pointerId !== finger) return;
+  finger = null; stick.x = stick.y = 0; knob.style.transform = '';
+}
+pad.addEventListener('pointerdown', e => { finger = e.pointerId; pad.setPointerCapture(finger); moveStick(e); });
+pad.addEventListener('pointermove', e => { if (e.pointerId === finger) moveStick(e); });
+pad.addEventListener('pointerup', release);
+pad.addEventListener('pointercancel', release);
+
+const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (player) fn(); });
+tap('fly', () => {
+  if (state !== 'free' || performance.now() < cineUntil) return;
+  const p = player.root.position;
+  if (flying && blocked(p.x, p.z)) return say2('यहाँ नहीं उतर सकते। खुली ज़मीन के ऊपर जाएँ।');
+  flying = !flying; vy = 0; setRun(false);
+  if (flying) p.y = Math.max(p.y, 1.5);
+  $('fly').classList.toggle('on', flying);
+  $('alt').style.display = flying ? 'flex' : 'none';
+  lift = 0;
+});
+tap('suit', () => { suit = !suit; dress(); $('suit').classList.toggle('on', suit); cape.visible = suit; say2(suit ? 'फायर सूट पहन लिया! अब आग का असर नहीं होगा।' : 'फायर सूट उतार दिया।'); });
+tap('up', () => lift = 1);
+tap('down', () => lift = -1);
+for (const n of ['pointerup', 'pointercancel']) for (const id of ['up', 'down']) $(id).addEventListener(n, () => lift = 0);
+for (const id of ['up', 'down']) $(id).addEventListener('pointerleave', () => lift = 0);
+tap('jump', () => { if (!flying && state === 'free' && player.root.position.y === 0) vy = 4.5; });
+tap('punch', () => attack('punch', 20));
+tap('kick', () => attack('kick', 30));
+function setRun(on) { running = on; $('sprint').classList.toggle('on', on); $('sprint').innerHTML = on ? '✋<br>रुको' : '🏃<br>दौड़ो'; }
+tap('sprint', () => { if (state === 'free') { setRun(!running); if (running) say2('दौड़ रहे हैं! जॉयस्टिक से दिशा बदलें।'); } });
+tap('happy', () => { setMood('happy'); closeUntil = performance.now() + 3000; });
+tap('angry', () => { setMood('angry'); closeUntil = performance.now() + 3000; });
+tap('talk', () => { closeUntil = performance.now() + 4000; say('नमस्ते! मेरा नाम के जे है। चलो, खेल शुरू करते हैं।'); });
+$('q').onclick = () => $('help').style.display = 'block';
+$('go').onclick = () => { $('help').style.display = 'none'; startMusic(); };
+let ac, gain, musicOn = true, beat = 0;
+function startMusic() {
+  if (ac) return ac.resume();
+  ac = new AudioContext(); gain = ac.createGain(); gain.gain.value = 0.06; gain.connect(ac.destination);
+  const tune = [0, 4, 7, 9, 7, 4, 2, 4, 5, 9, 12, 9, 7, 5, 4, 2];
+  const tone = (n, len, type, v) => {
+    const o = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+    o.type = type; o.frequency.value = 262 * 2 ** (n / 12);
+    g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.001, now + len);
+    o.connect(g); g.connect(gain); o.start(now); o.stop(now + len);
+  };
+  setInterval(() => {
+    if (!musicOn || document.hidden) return;
+    tone(tune[beat % 16], 0.35, 'triangle', 0.8);
+    if (beat % 4 === 0) tone([-12, -12, -7, -5][(beat / 4) % 4], 1.1, 'sine', 1);
+    beat++;
+  }, 300);
+}
+$('music').onclick = () => { musicOn = !musicOn; $('music').textContent = musicOn ? '🎵' : '🔇'; startMusic(); };
+
+function attack(kind, damage) {
+  if (flying || state !== 'free' || player.attack || performance.now() < cineUntil) return;
+  player.attack = kind; player.t = 0;
+  setMood('angry', 1500);
+  const d = enemy.root.position.clone().sub(player.root.position).setY(0);
+  if (step === 1 && enemy.hp && d.length() < 1.9) {
+    player.root.rotation.y = Math.atan2(d.x, d.z);
+    const big = ++combo % 3 === 0 || damage >= enemy.hp;
+    hit = { damage, big };
+    if (big) slowUntil = performance.now() + 1800;
+  }
+}
+function dhamaka() {
+  const d = enemy.root.position.clone().sub(player.root.position).setY(0);
+  if (player.attack || performance.now() < cineUntil) return;
+  dhamakaAt = performance.now() + 8000;
+  player.root.rotation.y = Math.atan2(d.x, d.z);
+  player.root.position.addScaledVector(d.normalize(), Math.max(0, enemy.root.position.distanceTo(player.root.position) - 1.2));
+  vy = 4.5;
+  player.attack = 'kick'; player.t = 0;
+  hit = { damage: 50, big: true };
+  cine(2200, 'धमाका किक!');
+}
+
+// ---- પરિસ્થિતિ મુજબનાં પીળાં બટન ----
+function eat(kind, x, z, face, sit) {
+  state = 'eat'; setRun(false);
+  meal = { kind, t: 0, bite: 0, sit };
+  player.root.position.set(x, sit ? 0.05 : 0, z);
+  player.root.rotation.y = face;
+}
+function finishMeal() {
+  const m = menu[meal.kind];
+  foods[meal.kind].visible = false;
+  chewing = false; player.root.position.y = 0; state = 'free';
+  player.hp = Math.min(100, player.hp + 40);
+  say2(m.gu + ' खा-पी लिया, ताक़त बढ़ गई!');
+  if (meal.kind === 'burger') { burger.visible = false; if (step === 0) { next(m.hi); return; } }
+  setMood('happy'); say(m.hi);
+}
+function board(v) { state = v; moving = false; setRun(false); vy = 0; }
+function leave() {
+  if (state === 'bus') player.root.position.set(bus.position.x, 0, -21.8);
+  if (state === 'boat') player.root.position.set(40, 0, boat.position.z > -55 ? -34 : -75.5);
+  state = 'free';
+}
+let busDir = 1, boatDir = -1;
+function drive() {
+  if (state === 'bus') { if (!moving) busDir = bus.position.x > 20 ? -1 : 1; }
+  else if (!moving) boatDir = boat.position.z > -55 ? -1 : 1;
+  moving = !moving;
+}
+function buttons() {
+  const p = player.root.position;
+  const near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
+  if (state === 'bus' || state === 'boat') {
+    const stopped = state === 'bus' ? bus.position.x === 0 || bus.position.x === 40
+                                    : boat.position.z === -37 || boat.position.z === -72;
+    const list = [[moving ? '⏸️ रोको' : '▶️ चालू करो', drive]];
+    if (!moving && stopped) list.push(['⬇️ उतरो', leave]);
+    return list;
+  }
+  if (state === 'shop') return [
+    ['👕 शर्ट बदलो', () => { look.shirt = (look.shirt + 1) % shirtColors.length; dress(); }],
+    ['👖 पैंट बदलो', () => { look.pant = (look.pant + 1) % pantColors.length; dress(); }],
+    ['✅ ले लो', () => { state = 'free'; setMood('happy'); say('ये कपड़े मुझ पर अच्छे लग रहे हैं!'); say2('नए कपड़े पहन लिए!'); }],
+    ['✖️ रद्द', () => { look = saved; dress(); state = 'free'; }]
+  ];
+  if (state === 'car') return [['👁️ व्यू बदलें', () => cockpit = !cockpit], ['⬇️ गाड़ी से उतरें', () => {
+    const q = player.root.position, g = car.g.position;
+    state = 'free';
+    for (const [a, b] of [[0, 1.8], [0, -1.8], [1.8, 0], [-1.8, 0]]) {
+      q.set(g.x + a, 0, g.z + b);
+      if (!blocked(q.x, q.z)) break;
+    }
+    car = null; seat(false);
+  }]];
+  if (state !== 'free') return [];
+  const list = [];
+  if (rescue === 'wait' && flying && near(HX, HZ, 3) && p.y > 3.5 && p.y < 8) list.push(['🤝 आदमी को बचाओ', () => {
+    if (!suit) return say2('पहले 🔥 फायर सूट पहनें!');
+    rescue = 'carry'; say('घबराओ मत, मैं तुम्हें बचा लूँगा!'); say2('पकड़ लिया! आग से दूर खुली ज़मीन पर उतारें।', 5000);
+  }]);
+  if (flying || p.y > 0.5) return list;
+  for (const c of cars) if (near(c.g.position.x, c.g.position.z, 2.8)) list.push(['🚗 गाड़ी चलाएँ', () => { car = c; cockpit = true; seat(true); board('car'); }]);
+  for (const h of homes) if (near(h.x, h.z - 1, 2.2)) list.push(['💬 बात करें', () => chat(h)]);
+  const foeAt = enemy.root.position;
+  if (step === 1 && enemy.hp && performance.now() > dhamakaAt && near(foeAt.x, foeAt.z, 4)) list.push(['💥 धमाका किक', dhamaka]);
+  if (near(0, -10, 2)) list.push(['🍔 बर्गर खाओ', () => { burger.visible = true; eat('burger', 0, -9.9, 0); }]);
+  if (near(-8.6, -2, 2.2)) list.push(['☕ बैठकर चाय पियो', () => eat('chai', -8.4, -1.5, 0, true)]);
+  if (near(-9, -11, 2.2)) list.push(['🥙 पानीपूरी खाओ', () => eat('puri', -9, -10.9, 0)]);
+  if (near(10, -3.5, 2.5)) list.push(['🛍️ कपड़े पहनकर देखें', () => {
+    state = 'shop'; setRun(false); saved = { ...look };
+    p.set(10, 0, -3.6); player.root.rotation.y = 0; vy = 0;
+  }]);
+  if (near(bus.position.x, -22.5, 3.8)) list.push(['🚌 बस में बैठें', () => board('bus')]);
+  if (near(40, boat.position.z > -55 ? -34.5 : -74.8, 3)) list.push(['🚤 नाव में बैठें', () => board('boat')]);
+  if (step === 4 && near(40, -85, 2.5)) list.push(['🎁 खज़ाना खोलो', () => {
+    chest.children[1].position.set(0, 1.1, -0.4); chest.children[1].rotation.x = -1;
+    say2('खज़ाना मिल गया!'); next('वाह! खज़ाना मिल गया!');
+  }]);
+  return list;
+}
+let drawn = '', actions = [];
+function showButtons() {
+  actions = buttons();
+  const key = actions.map(a => a[0]).join('|');
+  if (key === drawn) return;
+  drawn = key;
+  $('ctx').replaceChildren(...actions.map(([label], i) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); actions[i]?.[1](); });
+    return b;
+  }));
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function blocked(x, z) {
+  // અંદર ફસાયા હો તો બહાર નીકળવા દેવું
+  const p = player.root.position;
+  const hits = (o, px, pz) => Math.abs(px - o[0]) < o[2] + 0.25 && Math.abs(pz - o[1]) < o[3] + 0.25;
+  const all = state === 'free' ? [...solids, [bus.position.x, bus.position.z, 3.05, 1.25], ...cars.map(c => [c.g.position.x, c.g.position.z, 1.1, 1.1])] : solids;
+  if (all.some(o => hits(o, x, z) && !hits(o, p.x, p.z))) return true;
+  if (walls.some(w => Math.abs(x - w.x) < 1.9 && Math.abs(z - w.z) < 1.9)) return true;
+  const land = z > -33.5 || (Math.abs(x - 40) < 2 && z > -35.5);
+  const island = Math.abs(x - 40) < 11.7 && z < -74.2 && z > -89.7;
+  return !(land || island) || Math.abs(x) > 90 || z > 90;
+}
+
+const clock = new THREE.Clock();
+const offset = V(0, 3.2, 5.5);
+let last = '';
+
+renderer.setAnimationLoop(() => {
+  const real = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+  const dt = real * (now < slowUntil ? 0.22 : 1);
+  if (player) {
+    const p = player.root.position;
+    const power = Math.hypot(stick.x, stick.y);
+    let speed = 0, pose = null;
+    for (const c of cars) if (c !== car) {
+      const g = c.g.position, ahead = (p.x - g.x) * c.dir;
+      if (ahead > 0 && ahead < 4 && Math.abs(p.z - g.z) < 2) continue;
+      // गाड़ी पार्क करके कहीं और छोड़ी हो तो वहीं रहे
+      if (Math.abs(g.z - (c.dir > 0 ? 1.9 : 4.1)) > 0.3 || Math.abs(Math.abs(c.g.rotation.y) - Math.PI / 2) > 0.1) continue;
+      g.x += c.dir * 3 * dt;
+      if (g.x > 46 || g.x < -10) { c.dir = g.x > 46 ? -1 : 1; c.g.rotation.y = c.dir * Math.PI / 2; g.z = c.dir > 0 ? 1.9 : 4.1; }
+    }
+    for (const h of homes) animate(h.who, dt, 0, null);
+    if (state === 'car') {
+      const g = car.g.position;
+      if (power > 0.1) {
+        const a = Math.atan2(stick.x, stick.y), d = 9 * power * dt;
+        car.g.rotation.y = a;
+        const nx = g.x + Math.sin(a) * d, nz = g.z + Math.cos(a) * d;
+        // गाड़ी के आगे वाले हिस्से से टक्कर जाँचें
+        const fx = Math.sin(a) * 1.2, fz = Math.cos(a) * 1.2;
+        if (!blocked(nx + fx, nz + fz)) { g.x = nx; g.z = nz; }
+      }
+      p.set(g.x, -0.15, g.z);
+      player.root.visible = !cockpit;
+      if (car.steer) car.steer.rotation.z = (power > 0.1 ? stick.x : 0) * 1.2;
+      player.root.rotation.y = car.g.rotation.y;
+      pose = 'sit';
+    } else if (flying && state === 'free' && now >= cineUntil) {
+      if (power > 0.1) player.root.rotation.y = Math.atan2(stick.x, stick.y);
+      if (power > 0.1 || running) {
+        speed = (running || power > 0.95) ? 2 : 1;
+        const d = (speed === 2 ? 9 : 4) * dt, r = player.root.rotation.y;
+        p.x = THREE.MathUtils.clamp(p.x + Math.sin(r) * d, -90, 90);
+        p.z = THREE.MathUtils.clamp(p.z + Math.cos(r) * d, -150, 90);
+      }
+      // ઘરની ઉપર છતથી નીચે ન જવાય; જમીનથી થોડું ઉપર જ રહે
+      const floor = Math.abs(p.x - HX) < 2.1 && Math.abs(p.z - HZ) < 2.1 ? 4.9 : 0.3;
+      p.y = THREE.MathUtils.clamp(p.y + lift * 4 * dt, floor, 25);
+      pose = 'fly';
+    } else if (state === 'free' && now >= cineUntil) {
+      if (power > 0.1) player.root.rotation.y = Math.atan2(stick.x, stick.y);
+      if (power > 0.1 || running) {
+        speed = (running || power > 0.95) ? 2 : 1;
+        const d = (speed === 2 ? 5 : 1.9) * dt, r = player.root.rotation.y;
+        const nx = p.x + Math.sin(r) * d, nz = p.z + Math.cos(r) * d;
+        if (!blocked(nx, p.z)) p.x = nx;
+        if (!blocked(p.x, nz)) p.z = nz;
+      }
+      vy -= 12 * dt;
+      p.y = Math.max(0, p.y + vy * dt);
+      if (p.y === 0) vy = 0; else pose = 'jump';
+      // ટાસ્ક વખતે ખાલી વાહન શરૂઆતની જગ્યાએ પાછું
+      if (step === 2 && bus.position.x > 0 && Math.abs(p.x - bus.position.x) > 8) bus.position.x = 0;
+      if (step === 3 && boat.position.z < -37 && p.z > -40) boat.position.z = -37;
+    } else if (state === 'eat') {
+      pose = meal.sit ? 'sit' : null;
+    } else if (state === 'bus') {
+      pose = 'sit';
+      if (moving) {
+        bus.position.x = THREE.MathUtils.clamp(bus.position.x + busDir * 6 * dt, 0, 40);
+        if (bus.position.x === (busDir > 0 ? 40 : 0)) {
+          moving = false; say2('स्टॉप आ गया। ⬇️ उतरो दबाएँ।', 6000);
+          if (step === 2 && busDir > 0) next('मेरा स्टॉप आ गया।');
+        }
+      }
+      p.set(bus.position.x, 0.2, -24);
+      player.root.rotation.y = busDir * Math.PI / 2;
+    } else if (state === 'boat') {
+      pose = 'sit';
+      if (moving) {
+        boat.position.z = THREE.MathUtils.clamp(boat.position.z + boatDir * 4 * dt, -72, -37);
+        if (boat.position.z === (boatDir < 0 ? -72 : -37)) {
+          moving = false; say2('किनारा आ गया। ⬇️ उतरो दबाएँ।', 6000);
+          if (step === 3 && boatDir < 0) next('हम टापू पर पहुँच गए!');
+        }
+      }
+      p.set(40, -0.2, boat.position.z + 0.4);
+      player.root.rotation.y = boatDir < 0 ? Math.PI : 0;
+    }
+    animate(player, dt, speed, pose);
+    player.root.rotation.x = flying && speed ? 1.15 : 0;
+    cape.rotation.x = flying ? (speed ? 0.25 : 0.15) + Math.sin(now / 90) * 0.08 : speed * 0.3;
+
+    // આગ અને બचायવ
+    flames.forEach((f, i) => { f.visible = rescue !== 'done'; f.scale.y = 0.8 + 0.35 * Math.abs(Math.sin(now / 110 + i * 2)); });
+    const fromFire = Math.hypot(p.x - HX, p.z - HZ);
+    if (!suit && rescue !== 'done' && fromFire < 3.2 && p.y < 6.5) {
+      player.hp -= 15 * real; say2('आग जला रही है! 🔥 सूट पहनें।', 500);
+      if (player.hp <= 0) { player.hp = 100; p.set(0, flying ? 1.5 : 0, -6); say2('जल गए। फिर कोशिश करें!'); }
+    }
+    let victimPose = 'wave';
+    if (rescue === 'carry') {
+      victimPose = 'sit';
+      victim.root.position.set(p.x, Math.max(0, p.y - 0.5), p.z);
+      victim.root.rotation.y = player.root.rotation.y;
+      if (!flying && p.y === 0 && fromFire > SAFE_DIST) {
+        rescue = 'done'; victim.root.position.set(p.x + 0.9, 0, p.z);
+        setMood('happy'); say('धन्यवाद! आपने मेरी जान बचा ली।'); say2('🏆 शाबाश! आपने आदमी को बचा लिया!', 5000);
+      }
+    } else if (rescue === 'done') victimPose = null;
+    animate(victim, dt, 0, victimPose);
+
+    // ખાવું-પીવું: હાથ મોઢા સુધી, પછી चायવવું
+    if (state === 'eat') {
+      meal.t += dt;
+      const food = foods[meal.kind], r = player.root.rotation.y, f = V(Math.sin(r), 0, Math.cos(r)), side = V(-f.z, 0, f.x);
+      player.root.updateMatrixWorld(true);
+      const head = player.bones.RightArm.b.parent.parent.getObjectByName('Head').getWorldPosition(V(0, 0, 0));
+      const mouth = head.clone().addScaledVector(f, 0.12); mouth.y -= 0.04;
+      const low = head.clone().addScaledVector(f, 0.3).addScaledVector(side, 0.16); low.y -= 0.45;
+      const c = meal.t % 2.6;                       // 0-0.9 ઉપર, 0.9-1.2 મોઢે, 1.2-2.6 નીચે
+      const u = THREE.MathUtils.smoothstep(c, 0.1, 0.9) * (1 - THREE.MathUtils.smoothstep(c, 1.3, 1.8));
+      // કાંડું મોઢાથી થોડું નીચે રહે, જેથી વસ્તુ હોઠે અડે
+      const wrist = low.clone().lerp(mouth.clone().addScaledVector(f, 0.05).addScaledVector(side, 0.07).add(V(0, -0.13, 0)), u);
+      reach(player, wrist, 1);
+      player.root.updateMatrixWorld(true);
+      const hand = player.bones.RightHand.b.getWorldPosition(V(0, 0, 0));
+      const held = hand.clone().addScaledVector(side, -0.04).addScaledVector(f, 0.02).add(V(0, 0.06, 0));
+      food.position.copy(held.lerp(mouth, THREE.MathUtils.smoothstep(u, 0.8, 1)));
+      chewing = meal.kind !== 'chai' && c > 1.2;
+      food.visible = !(chewing && meal.kind === 'puri');   // પુરી મોઢામાં ગઈ
+      if (meal.kind === 'chai' && c > 1.0 && c < 1.4) food.rotation.x = -0.5; else food.rotation.x = 0;
+      meal.bite = Math.floor(meal.t / 2.6);
+      if (meal.bite >= menu[meal.kind].bites) finishMeal();
+    } else chewing = false;
+
+    // ગુંડો
+    let foeSpeed = 0;
+    enemy.root.visible = step >= 1;
+    if (enemy.hp && step === 1 && state === 'free' && now >= cineUntil && !hit && enemy.root.position.y === 0) {
+      const e = enemy.root.position;
+      const d = p.clone().sub(e).setY(0), dist = d.length();
+      enemy.root.rotation.y = Math.atan2(d.x, d.z);
+      if (dist < 9 && dist > 1.1) { e.addScaledVector(d.normalize(), 1.3 * dt); foeSpeed = 1; }
+      enemy.cool = (enemy.cool ?? 1) - dt;
+      if (dist < 1.4 && p.y < 1 && enemy.cool <= 0) {
+        enemy.cool = 1.5; enemy.attack = 'punch'; enemy.t = 0;
+        player.hp -= 10;
+        if (player.hp <= 0) { player.hp = 100; enemy.hp = VHP; met = false; combo = 0; p.set(0, 0, -6); e.set(12, 0, -14); say2('आप हार गए। फिर कोशिश करें!'); }
+      }
+    }
+    animate(enemy, dt, foeSpeed, null);
+    enemy.root.rotation.x = enemy.hp ? 0 : -Math.PI / 2;
+    updateFight(dt, real, now);
+
+    updateFace(player, dt, now < moodUntil ? mood : null, talking, chewing);
+    updateFace(enemy, dt, 'angry', false);
+
+    // કેમેરા
+    const r = player.root.rotation.y;
+    if (state === 'eat') {
+      const a = r + 0.55;
+      camera.position.set(p.x + Math.sin(a) * 1.5, meal.sit ? 1.5 : 1.75, p.z + Math.cos(a) * 1.5);
+      camera.lookAt(p.x, meal.sit ? 1.15 : 1.4, p.z);
+    } else if (state === 'shop') {
+      camera.position.set(p.x, 1.4, p.z + 3.2);
+      camera.lookAt(p.x, 0.85, p.z);
+    } else if (!speed && now < closeUntil) {
+      camera.position.set(p.x + Math.sin(r) * 1.3, 1.8, p.z + Math.cos(r) * 1.3);
+      camera.lookAt(p.x, 1.55, p.z);
+    } else {
+      camera.position.copy(p).add(offset);
+      camera.lookAt(p.x, p.y + 1.1, p.z);
+    }
+    fightCamera(p, now);
+    sun.position.copy(p).add(V(5, 10, 5));
+    sun.target.position.copy(p);
+
+    // સ્ક્રીન પરની માહિતી
+    const t = tasks[step];
+    beacon.visible = !!t.at && state === 'free';
+    if (step === 2) t.at.x = bus.position.x;
+    drawMap(t.at);
+    let hint = '';
+    if (t.at) {
+      beacon.position.set(t.at.x, 7, t.at.z);
+      const dx = t.at.x - p.x, dz = t.at.z - p.z, dist = Math.hypot(dx, dz);
+      const arrows = ['➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️', '⬆️', '↗️'];
+      if (dist > 2) hint = `${arrows[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8]} ${Math.round(dist)} मीटर`;
+    }
+    showButtons();
+    if (state === 'bus' || state === 'boat') hint = moving ? 'सफ़र जारी है... रोकने के लिए ⏸️ दबाएँ' : '▶️ चालू करो दबाएँ';
+    if (state === 'shop') hint = 'रंग बदलकर देखें, पसंद आए तो ✅ ले लो';
+    if (state === 'eat') hint = menu[meal.kind].gu + ': ' + (meal.bite + 1) + ' / ' + menu[meal.kind].bites;
+    if (state === 'free' && rescue !== 'done') hint += (hint ? ' | ' : '') + (rescue === 'carry' ? '🤝 आग से दूर उतारें' : '🏠🔥 आदमी फँसा है!');
+    const ui = [t.text, now < noteUntil ? note : hint, '❤️ ' + Math.ceil(player.hp),
+                step === 1 ? '😈 ' + enemy.hp : ''];
+    if (ui.join('|') !== last) {
+      last = ui.join('|');
+      [$('task').textContent, $('msg').textContent, $('hp').textContent, $('ehp').textContent] = ui;
+    }
+  }
+  if (state === 'car' && cockpit) {
+    car.g.updateMatrixWorld();
+    camera.position.copy(car.g.localToWorld(V(-0.35, 1.27, -0.2)));
+    camera.lookAt(car.g.localToWorld(V(-0.25, 1.05, 3)));
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
