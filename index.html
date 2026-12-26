@@ -32,6 +32,12 @@
   body.cine .bar{height:11vh}
   #dlg{position:fixed;left:12px;right:12px;bottom:2vh;text-align:center;color:#ffd54a;font:bold 19px sans-serif;text-shadow:0 2px 4px #000;z-index:4;pointer-events:none}
   #boom{position:fixed;left:0;right:0;top:28%;text-align:center;color:#ffd54a;font:900 54px sans-serif;-webkit-text-stroke:2px #b00;transform:rotate(-8deg);z-index:4;pointer-events:none}
+  #panoBtn{position:fixed;right:68px;top:110px;width:46px;height:46px;border-radius:50%;font-size:20px}
+  #pano{position:fixed;left:8px;right:8px;bottom:20px;display:none;flex-wrap:wrap;gap:8px;justify-content:center;z-index:6}
+  #pano button,#pano label{padding:11px 14px;border-radius:22px;background:#fffd;font-size:15px}
+  #panoMsg{width:100%;text-align:center;color:#fff;text-shadow:0 1px 3px #000}
+  body.pano #pano{display:flex}
+  body.pano :is(#hud,#pad,#act,#ctx,#face,#map,#alt,#panoBtn,#dlg,#boom){display:none!important}
 </style>
 <script type="importmap">
 {"imports":{
@@ -48,6 +54,8 @@
   <span class="hp" id="hp"></span><span class="hp" id="ehp"></span>
 </div>
 <div id="face"><button id="happy">😊</button><button id="angry">😠</button><button id="talk">🗣️</button><button id="q">❓</button><button id="fly">🦸</button><button id="suit">🔥</button><button id="music">🎵</button></div>
+<button id="panoBtn">🌄</button>
+<div id="pano"><div id="panoMsg"></div></div>
 <canvas id="map" width="260" height="260"></canvas>
 <div id="alt"><button id="up">⬆️</button><button id="down">⬇️</button></div>
 <div id="ctx"></div>
@@ -810,6 +818,65 @@ addEventListener('pointermove', e => {
   look1.x = e.clientX; look1.y = e.clientY;
 });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === look1?.id) look1 = null; });
+// ---- બે આંગળીથી zoom ----
+let camDist = 6.3;
+const touches = new Map();
+const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+const zoom = k => camDist = THREE.MathUtils.clamp(camDist * k, 3, 40);
+renderer.domElement.addEventListener('pointerdown', e => touches.set(e.pointerId, { x: e.clientX, y: e.clientY }));
+addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  const old = touches.size === 2 ? spread() : 0;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (old) { look1 = null; zoom(old / Math.max(1, spread())); }
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => touches.delete(e.pointerId));
+addEventListener('wheel', e => zoom(e.deltaY > 0 ? 1.1 : 0.9));
+
+// ---- 360° ફોટો લોકેશન ----
+const panoScene = new THREE.Scene(), panoCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.01, 10);
+panoCam.rotation.order = 'YXZ';
+let panoMesh = null, panoHalf = 0, panoWant = '';
+function showPano(src) {
+  panoWant = src;
+  if (panoMesh) { panoScene.remove(panoMesh); panoMesh.material.map.dispose(); panoMesh.geometry.dispose(); panoMesh = null; }
+  $('panoMsg').textContent = 'लोड हो रहा है...';
+  const img = new Image();
+  img.onerror = () => { if (src === panoWant) $('panoMsg').textContent = src + ' नहीं मिली। 📁 से फ़ोटो चुनें।'; };
+  img.onload = () => {
+    if (src !== panoWant) return;
+    const k = Math.min(1, 4096 / img.width), W = Math.round(img.width * k), H = Math.round(img.height * k);
+    const o = Math.round(W * 0.06), c = document.createElement('canvas'), t = document.createElement('canvas');
+    c.width = W - o; c.height = H; t.width = o; t.height = H;
+    const g = c.getContext('2d'), tg = t.getContext('2d');
+    g.drawImage(img, 0, 0, W, H);
+    // बाएँ-दाएँ किनारे का जोड़ मिलाना
+    tg.drawImage(img, -(W - o), 0, W, H);
+    const fade = tg.createLinearGradient(0, 0, o, 0);
+    fade.addColorStop(0, '#000f'); fade.addColorStop(1, '#0000');
+    tg.globalCompositeOperation = 'destination-in'; tg.fillStyle = fade; tg.fillRect(0, 0, o, H);
+    g.drawImage(t, 0, 0);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const h = Math.PI * 2 * H / c.width;
+    panoMesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h, 96, 1, true).scale(-1, 1, 1),
+      new THREE.MeshBasicMaterial({ map: tex }));
+    panoScene.add(panoMesh); panoHalf = Math.atan(h / 2);
+    $('panoMsg').textContent = '👆 घुमाकर 360° देखें';
+  };
+  img.src = src;
+}
+for (const [label, file] of [['🏠 घर', 'ghar.jpg'], ['🏞️ नदी', 'nadi.jpg'], ['🪷 तालाब', 'talav.jpg'], ['🛖 गाँव', 'gaam.jpg'], ['🏝️ टापू', 'tapu.jpg']]) {
+  const b = document.createElement('button'); b.textContent = label; b.onclick = () => showPano(file); $('pano').append(b);
+}
+const pick = document.createElement('label'), input = document.createElement('input');
+input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+input.onchange = () => input.files[0] && showPano(URL.createObjectURL(input.files[0]));
+pick.append('📁 फ़ोटो', input);
+const shut = document.createElement('button'); shut.textContent = '✖️ बंद';
+shut.onclick = () => document.body.classList.remove('pano');
+$('pano').append(pick, shut);
+$('panoBtn').onclick = () => { document.body.classList.add('pano'); stick.x = stick.y = 0; showPano('ghar.jpg'); };
+
 // ગાડી/બાઇક: પ્રવેગ, બ્રેક, ઘર્ષણ, હવાનો અવરોધ અને ટાયરની પકડ
 function ride(g, o, dt, s) {
   const gas = -stick.y, v0 = o.v ?? 0;
@@ -991,6 +1058,14 @@ renderer.setAnimationLoop(() => {
   const real = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
   const dt = real * (now < slowUntil ? 0.22 : 1);
+  if (document.body.classList.contains('pano')) {
+    const fov = THREE.MathUtils.clamp(camDist * 9, 30, 65);
+    const lim = Math.max(0, panoHalf - THREE.MathUtils.degToRad(fov / 2));
+    panoCam.fov = fov; panoCam.aspect = camera.aspect; panoCam.updateProjectionMatrix();
+    panoCam.rotation.set(THREE.MathUtils.clamp((0.6 - camPitch) * 0.6, -lim, lim), -camYaw, 0);
+    renderer.render(panoScene, panoCam);
+    return;
+  }
   if (player) {
     const p = player.root.position;
     const power = Math.hypot(stick.x, stick.y);
@@ -1184,7 +1259,7 @@ renderer.setAnimationLoop(() => {
       camera.position.set(p.x + Math.sin(r) * 1.3, 1.8, p.z + Math.cos(r) * 1.3);
       camera.lookAt(p.x, 1.55, p.z);
     } else {
-      camera.position.set(p.x + Math.sin(camYaw) * 6.3 * Math.cos(camPitch), p.y + 1.1 + 6.3 * Math.sin(camPitch), p.z + Math.cos(camYaw) * 6.3 * Math.cos(camPitch));
+      camera.position.set(p.x + Math.sin(camYaw) * camDist * Math.cos(camPitch), p.y + 1.1 + camDist * Math.sin(camPitch), p.z + Math.cos(camYaw) * camDist * Math.cos(camPitch));
       camera.lookAt(p.x, p.y + 1.1, p.z);
     }
     fightCamera(p, now);
