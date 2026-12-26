@@ -865,7 +865,7 @@ function showPano(src) {
   };
   img.src = src;
 }
-for (const [label, file] of [['🏠 घर', 'ghar.jpg'], ['🏞️ नदी', 'nadi.jpg'], ['🪷 तालाब', 'talav.jpg'], ['🛖 गाँव', 'gaam.jpg'], ['🏝️ टापू', 'tapu.jpg']]) {
+for (const [label, file] of [['🏠 घर', 'ghar.png'], ['🏞️ नदी', 'nadi.png'], ['🪷 तालाब', 'talav.png'], ['🛖 गाँव', 'gaam.png'], ['🏝️ टापू', 'tapu.png']]) {
   const b = document.createElement('button'); b.textContent = label; b.onclick = () => showPano(file); $('pano').append(b);
 }
 const pick = document.createElement('label'), input = document.createElement('input');
@@ -875,7 +875,7 @@ pick.append('📁 फ़ोटो', input);
 const shut = document.createElement('button'); shut.textContent = '✖️ बंद';
 shut.onclick = () => document.body.classList.remove('pano');
 $('pano').append(pick, shut);
-$('panoBtn').onclick = () => { document.body.classList.add('pano'); stick.x = stick.y = 0; showPano('ghar.jpg'); };
+$('panoBtn').onclick = () => { document.body.classList.add('pano'); stick.x = stick.y = 0; showPano('ghar.png'); };
 
 // ગાડી/બાઇક: પ્રવેગ, બ્રેક, ઘર્ષણ, હવાનો અવરોધ અને ટાયરની પકડ
 function ride(g, o, dt, s) {
