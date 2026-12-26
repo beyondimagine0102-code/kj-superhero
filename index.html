@@ -53,7 +53,8 @@
 <div id="ctx"></div>
 <div id="help">
   <b>कैसे खेलें</b><br>
-  🕹️ बाईं तरफ़ जॉयस्टिक: चलना<br>
+  🕹️ बाईं तरफ़ जॉयस्टिक: चलना · 👆 स्क्रीन घुमाएँ: 360° कैमरा<br>
+  🏍️ बाइक/गाड़ी: ऊपर = रफ़्तार, नीचे = ब्रेक/रिवर्स, बाएँ-दाएँ = मोड़<br>
   🏃 दौड़ो: एक बार दबाने पर दौड़े, दोबारा दबाने पर रुके<br>
   ⤴️ कूदो, 👊 मुक्का, 🦵 लात<br>
   🟡 किसी जगह के पास जाने पर पीले बटन दिखेंगे<br>
@@ -157,25 +158,76 @@ ball(0.045, 0xd99a3d, 0, 0, 0, foods.puri);
 foods.burger.scale.setScalar(0.75);
 for (const f of Object.values(foods)) { f.visible = false; scene.add(f); }
 
-// બસ (ખુલ્લી, જેથી અંદર કેરેક્ટર દેખાય)
+// ---- બસ, હોડી, સ્પોર્ટ્સ બાઇક ----
+const cyl = (r, h, c, x, y, z, p) => mesh(new THREE.CylinderGeometry(r, r, h, 24), c, x, y, z, p);
+function wheel(r, w, x, y, z, parent) {           // ધરી X દિશામાં
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g);
+  mesh(new THREE.TorusGeometry(r - w / 2, w / 2, 10, 24), 0x151515, 0, 0, 0, g).rotation.y = Math.PI / 2;
+  cyl(r * 0.55, w * 0.8, 0xbfc3c8, 0, 0, 0, g).rotation.z = Math.PI / 2;
+  for (const a of [0, Math.PI / 2]) box(w, r * 1.3, 0.05, 0x555555, 0, 0, 0, g).rotation.x = a;
+  return g;
+}
 const bus = new THREE.Group();
 bus.position.set(0, 0, -24);
 scene.add(bus);
-box(6, 0.3, 2.4, 0xd62828, 0, 0.45, 0, bus);
-box(6, 0.2, 2.4, 0xd62828, 0, 2.75, 0, bus);
-for (const x of [-2.9, -1, 1, 2.9]) for (const z of [-1.15, 1.15]) box(0.12, 2.2, 0.12, 0xf7b801, x, 1.6, z, bus);
-box(6, 0.5, 0.1, 0xf7b801, 0, 0.85, -1.15, bus);
-for (const x of [-2, 2]) for (const z of [-1.2, 1.2])
-  mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.25, 20), 0x222222, x, 0.4, z, bus).rotation.x = Math.PI / 2;
+const busWheels = [], lamps = [[], []];
+box(6, 0.15, 2.4, 0x444444, 0, 0.45, 0, bus);
+box(6.1, 0.18, 2.5, 0xf2f2f2, 0, 2.8, 0, bus);
+for (const z of [-1.17, 1.17]) {
+  box(6, 0.75, 0.08, 0xd62828, 0, 0.88, z, bus);
+  box(6, 0.12, 0.09, 0xf7b801, 0, 1.3, z, bus);
+  for (const x of [-2.94, -1.8, -0.6, 0.6, 1.8, 2.94]) box(0.12, 1.45, 0.1, 0xd62828, x, 2, z, bus);
+  const glass = box(5.9, 1.3, 0.02, 0x99ddff, 0, 2.05, z, bus);
+  glass.material.transparent = true; glass.material.opacity = 0.22; glass.castShadow = false;
+}
+[-1, 1].forEach((e, i) => {
+  box(0.08, 0.9, 2.4, 0xd62828, e * 2.98, 0.95, 0, bus);
+  const front = box(0.04, 1.25, 2.3, 0x99ddff, e * 2.99, 2.05, 0, bus);
+  front.material.transparent = true; front.material.opacity = 0.3;
+  for (const z of [-0.8, 0.8]) lamps[i].push(box(0.06, 0.18, 0.3, 0xffffff, e * 3.03, 0.75, z, bus));
+});
+for (const x of [-2, 2]) for (const z of [-1.2, 1.2]) {
+  const w = wheel(0.45, 0.24, 0, 0, 0, new THREE.Group());
+  const holder = new THREE.Group(); holder.position.set(x, 0.45, z); holder.rotation.y = Math.PI / 2;
+  holder.add(w); bus.add(holder); busWheels.push(w);
+}
 
-// હોડી
 const boat = new THREE.Group();
 boat.position.set(40, -0.2, -37);
+boat.rotation.set(0, Math.PI, 0, 'YXZ');
 scene.add(boat);
-box(2, 0.3, 3.6, 0x8b5a2b, 0, 0, 0, boat);
-for (const x of [-1, 1]) box(0.15, 0.55, 3.6, 0xa0522d, x, 0.3, 0, boat);
-box(2, 0.55, 0.15, 0xa0522d, 0, 0.3, 1.8, boat);
+function hull(k) {
+  const h = new THREE.Shape();
+  h.moveTo(-k, -1.8 * k); h.lineTo(k, -1.8 * k); h.quadraticCurveTo(1.2 * k, 0.9 * k, 0, 2.4 * k);
+  h.quadraticCurveTo(-1.2 * k, 0.9 * k, -k, -1.8 * k);
+  return h;
+}
+function slab(shape, depth, color, y) {
+  mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(Math.PI / 2), color, 0, y, 0, boat);
+}
+slab(hull(1), 0.3, 0x7a3e1d, 0.15);
+const rim = hull(1); rim.holes.push(hull(0.87));
+slab(rim, 0.4, 0xf2f2f2, 0.55);
 box(1.8, 0.1, 0.4, 0x5c3317, 0, 0.45, 0.4, boat);
+box(0.4, 0.5, 0.35, 0x222222, 0, 0.45, -1.85, boat);   // મોટર
+
+const bike = new THREE.Group();
+bike.position.set(-3, 0, -1.5);
+bike.rotation.set(0, Math.PI / 2, 0, 'YXZ');
+scene.add(bike);
+const rear = wheel(0.34, 0.18, 0, 0.34, -0.68, bike);
+const fork = new THREE.Group(); fork.position.set(0, 0, 0.7); bike.add(fork);
+const fwheel = wheel(0.34, 0.13, 0, 0.34, 0, fork);
+for (const x of [-0.11, 0.11]) box(0.05, 0.75, 0.07, 0xd4af37, x, 0.66, -0.09, fork).rotation.x = -0.28;
+box(0.66, 0.05, 0.05, 0x111111, 0, 1.0, -0.2, fork);
+box(0.3, 0.3, 0.6, 0x333333, 0, 0.42, 0, bike);                          // એન્જિન
+box(0.36, 0.28, 0.55, 0xe10600, 0, 0.72, 0.15, bike).rotation.x = -0.15;  // ટાંકી
+box(0.3, 0.1, 0.55, 0x111111, 0, 0.72, -0.32, bike);                     // સીટ
+box(0.26, 0.16, 0.5, 0xe10600, 0, 0.82, -0.74, bike).rotation.x = 0.35;
+box(0.4, 0.42, 0.34, 0xe10600, 0, 0.74, 0.58, bike).rotation.x = -0.5;
+box(0.3, 0.2, 0.04, 0x223344, 0, 1.02, 0.6, bike).rotation.x = -0.7;
+box(0.2, 0.08, 0.05, 0xffffcc, 0, 0.78, 0.78, bike);
+box(0.1, 0.1, 0.6, 0xaaaaaa, 0.2, 0.36, -0.55, bike).rotation.x = 0.15;  // સાઇલેન્સર
 
 // ખજાનો
 const chest = new THREE.Group();
@@ -249,6 +301,7 @@ function animate(a, dt, speed, pose) {
   const both = (part, v) => { ang['Left' + part] = v; ang['Right' + part] = v; };
   if (pose === 'jump') { both('UpLeg', -0.7); both('Leg', 1.1); both('Arm', -0.9); }
   if (pose === 'sit') { both('UpLeg', -1.5); both('Leg', 1.5); both('Arm', -0.35); both('ForeArm', -0.8); }
+  if (pose === 'ride') { both('UpLeg', -1.3); both('Leg', 1.55); both('Arm', -1.15); both('ForeArm', -0.35); ang.Spine1 = 0.6; }
   if (pose === 'fly') { both('UpLeg', 0); both('Leg', 0.1); both('Arm', speed ? -2.9 : -0.2); both('ForeArm', -0.1); ang.Spine1 = 0; }
   if (pose === 'wave') { both('Arm', -2.6); both('ForeArm', -0.4 - 0.5 * Math.abs(Math.sin(performance.now() / 200))); }
   if (pose === 'eat') { ang.RightArm = -0.6; ang.RightForeArm = -2.1 + Math.sin(performance.now() / 150) * 0.15; }
@@ -747,7 +800,39 @@ function finishMeal() {
   if (meal.kind === 'burger') { burger.visible = false; if (step === 0) { next(m.hi); return; } }
   setMood('happy'); say(m.hi);
 }
-function board(v) { state = v; moving = false; setRun(false); vy = 0; }
+let camYaw = 0, camPitch = 0.5, look1 = null, lean = 0, busV = 0, boatV = 0;
+const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
+renderer.domElement.addEventListener('pointerdown', e => look1 = { id: e.pointerId, x: e.clientX, y: e.clientY });
+addEventListener('pointermove', e => {
+  if (e.pointerId !== look1?.id) return;
+  camYaw -= (e.clientX - look1.x) * 0.008;
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - look1.y) * 0.005, 0.1, 1.2);
+  look1.x = e.clientX; look1.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === look1?.id) look1 = null; });
+// ગાડી/બાઇક: પ્રવેગ, બ્રેક, ઘર્ષણ, હવાનો અવરોધ અને ટાયરની પકડ
+function ride(g, o, dt, s) {
+  const gas = -stick.y, v0 = o.v ?? 0;
+  let v = v0;
+  if (gas > 0.15) v += (v < 0 ? s.brake : s.acc * gas) * dt;
+  else if (gas < -0.15) v -= (v > 0.1 ? s.brake * -gas : 2) * dt;
+  const drag = (0.4 + s.acc / (s.max * s.max) * v * v) * dt;
+  v = Math.sign(v) * Math.max(0, Math.abs(v) - drag);
+  v = THREE.MathUtils.clamp(v, -2.5, s.max);
+  // વળાંક: ધીમે હો તો સ્ટીયરિંગ, ઝડપમાં ટાયરની પકડ (μg / v) મર્યાદા
+  const rate = Math.min(Math.abs(v) / s.base * 0.6, s.grip * 9.81 / Math.max(Math.abs(v), 0.1));
+  const w = -stick.x * rate * Math.sign(v);
+  g.rotation.y += w * dt;
+  const a = g.rotation.y, nose = Math.sign(v) * s.base * 0.8;
+  const x = g.position.x + Math.sin(a) * v * dt, z = g.position.z + Math.cos(a) * v * dt;
+  if (blocked(x + Math.sin(a) * nose, z + Math.cos(a) * nose)) {
+    if (Math.abs(v) > 6) say2('ટક્કર! ધીમે ચલાવો।');
+    v = -v * 0.15;                       // અથડાઈને સહેજ પાછું
+  } else { g.position.x = x; g.position.z = z; }
+  o.v = v;
+  return w;
+}
+function board(v) { state = v; moving = false; stick.x = stick.y = 0; setRun(false); vy = 0; }
 function leave() {
   if (state === 'bus') player.root.position.set(bus.position.x, 0, -21.8);
   if (state === 'boat') player.root.position.set(40, 0, boat.position.z > -55 ? -34 : -75.5);
@@ -755,8 +840,8 @@ function leave() {
 }
 let busDir = 1, boatDir = -1;
 function drive() {
-  if (state === 'bus') { if (!moving) busDir = bus.position.x > 20 ? -1 : 1; }
-  else if (!moving) boatDir = boat.position.z > -55 ? -1 : 1;
+  if (state === 'bus') { if (!moving && (bus.position.x === 0 || bus.position.x === 40)) busDir = bus.position.x ? -1 : 1; }
+  else if (!moving && (boat.position.z === -37 || boat.position.z === -72)) boatDir = boat.position.z > -55 ? -1 : 1;
   moving = !moving;
 }
 function buttons() {
@@ -766,7 +851,7 @@ function buttons() {
     const stopped = state === 'bus' ? bus.position.x === 0 || bus.position.x === 40
                                     : boat.position.z === -37 || boat.position.z === -72;
     const list = [[moving ? '⏸️ रोको' : '▶️ चालू करो', drive]];
-    if (!moving && stopped) list.push(['⬇️ उतरो', leave]);
+    if (!moving && stopped && !busV && !boatV) list.push(['⬇️ उतरो', leave]);
     return list;
   }
   if (state === 'shop') return [
@@ -784,6 +869,11 @@ function buttons() {
     }
     car = null; seat(false);
   }]];
+  if (state === 'bike') return Math.abs(bike.v) > 0.5 ? [] : [['⬇️ बाइक से उतरें', () => {
+    state = 'free'; bike.v = 0; lean = 0; bike.rotation.z = 0;
+    const a = bike.rotation.y, g = bike.position;
+    for (const k of [1, -1]) { p.set(g.x + Math.cos(a) * k, 0, g.z - Math.sin(a) * k); if (!blocked(p.x, p.z)) break; }
+  }]];
   if (state !== 'free') return [];
   const list = [];
   if (rescue === 'wait' && flying && near(HX, HZ, 3) && p.y > 3.5 && p.y < 8) list.push(['🤝 आदमी को बचाओ', () => {
@@ -791,7 +881,8 @@ function buttons() {
     rescue = 'carry'; say('घबराओ मत, मैं तुम्हें बचा लूँगा!'); say2('पकड़ लिया! आग से दूर खुली ज़मीन पर उतारें।', 5000);
   }]);
   if (flying || p.y > 0.5) return list;
-  for (const c of cars) if (near(c.g.position.x, c.g.position.z, 2.8)) list.push(['🚗 गाड़ी चलाएँ', () => { car = c; cockpit = true; seat(true); board('car'); }]);
+  if (near(bike.position.x, bike.position.z, 2)) list.push(['🏍️ बाइक चलाएँ', () => { bike.v = 0; board('bike'); }]);
+  for (const c of cars) if (near(c.g.position.x, c.g.position.z, 2.8)) list.push(['🚗 गाड़ी चलाएँ', () => { car = c; c.v = 0; cockpit = true; seat(true); board('car'); }]);
   for (const h of homes) if (near(h.x, h.z - 1, 2.2)) list.push(['💬 बात करें', () => chat(h)]);
   const foeAt = enemy.root.position;
   if (step === 1 && enemy.hp && performance.now() > dhamakaAt && near(foeAt.x, foeAt.z, 4)) list.push(['💥 धमाका किक', dhamaka]);
@@ -834,7 +925,8 @@ function blocked(x, z) {
   // અંદર ફસાયા હો તો બહાર નીકળવા દેવું
   const p = player.root.position;
   const hits = (o, px, pz) => Math.abs(px - o[0]) < o[2] + 0.25 && Math.abs(pz - o[1]) < o[3] + 0.25;
-  const all = state === 'free' ? [...solids, [bus.position.x, bus.position.z, 3.05, 1.25], ...cars.map(c => [c.g.position.x, c.g.position.z, 1.1, 1.1])] : solids;
+  const all = [...solids, [bus.position.x, bus.position.z, 3.05, 1.25], ...cars.filter(c => c !== car).map(c => [c.g.position.x, c.g.position.z, 1.1, 1.1])];
+  if (state === 'free') all.push([bike.position.x, bike.position.z, 0.6, 0.6]);
   if (all.some(o => hits(o, x, z) && !hits(o, p.x, p.z))) return true;
   if (walls.some(w => Math.abs(x - w.x) < 1.9 && Math.abs(z - w.z) < 1.9)) return true;
   const land = z > -33.5 || (Math.abs(x - 40) < 2 && z > -35.5);
@@ -893,7 +985,6 @@ let phys = null, vx = 0, vz = 0, grounded = true;
 })().catch(e => console.warn('physics load failed', e));
 
 const clock = new THREE.Clock();
-const offset = V(0, 3.2, 5.5);
 let last = '';
 
 renderer.setAnimationLoop(() => {
@@ -915,21 +1006,27 @@ renderer.setAnimationLoop(() => {
     for (const h of homes) animate(h.who, dt, 0, null);
     if (state === 'car') {
       const g = car.g.position;
-      if (power > 0.1) {
-        const a = Math.atan2(stick.x, stick.y), d = 9 * power * dt;
-        car.g.rotation.y = a;
-        const nx = g.x + Math.sin(a) * d, nz = g.z + Math.cos(a) * d;
-        // गाड़ी के आगे वाले हिस्से से टक्कर जाँचें
-        const fx = Math.sin(a) * 1.2, fz = Math.cos(a) * 1.2;
-        if (!blocked(nx + fx, nz + fz)) { g.x = nx; g.z = nz; }
-      }
+      ride(car.g, car, dt, { acc: 4.5, brake: 8, max: 16, base: 1.8, grip: 0.8 });
       p.set(g.x, -0.15, g.z);
       player.root.visible = !cockpit;
-      if (car.steer) car.steer.rotation.z = (power > 0.1 ? stick.x : 0) * 1.2;
+      if (car.steer) car.steer.rotation.z = stick.x * 1.2;
       player.root.rotation.y = car.g.rotation.y;
+      if (!cockpit && !look1) camYaw = turnTo(camYaw, car.g.rotation.y + Math.PI, dt * 3);
       pose = 'sit';
+    } else if (state === 'bike') {
+      const w = ride(bike, bike, dt, { acc: 7, brake: 9, max: 24, base: 1.4, grip: 1 });
+      const v = bike.v;
+      lean += (-Math.atan(v * w / 9.81) - lean) * Math.min(1, dt * 7);
+      bike.rotation.z = lean;
+      fork.rotation.y = -stick.x * 0.5 / (1 + Math.abs(v) * 0.25);
+      rear.rotation.x += v * dt / 0.34; fwheel.rotation.x += v * dt / 0.34;
+      p.copy(V(0, -0.12, -0.3).applyEuler(bike.rotation)).add(bike.position);
+      player.root.rotation.y = bike.rotation.y;
+      if (Math.abs(v) > 2) phys?.punch(p, bike.rotation.y, Math.abs(v) * dt * 120);
+      if (!look1) camYaw = turnTo(camYaw, bike.rotation.y + Math.PI, dt * 3);
+      pose = 'ride';
     } else if (flying && state === 'free' && now >= cineUntil) {
-      if (power > 0.1) player.root.rotation.y = Math.atan2(stick.x, stick.y);
+      if (power > 0.1) player.root.rotation.y = turnTo(player.root.rotation.y, Math.atan2(stick.x, stick.y) + camYaw, dt * 12);
       if (power > 0.1 || running) {
         speed = (running || power > 0.95) ? 2 : 1;
         const d = (speed === 2 ? 9 : 4) * dt, r = player.root.rotation.y;
@@ -941,7 +1038,7 @@ renderer.setAnimationLoop(() => {
       p.y = THREE.MathUtils.clamp(p.y + lift * 4 * dt, floor, 25);
       pose = 'fly';
     } else if (state === 'free' && now >= cineUntil) {
-      if (power > 0.1) player.root.rotation.y = Math.atan2(stick.x, stick.y);
+      if (power > 0.1) player.root.rotation.y = turnTo(player.root.rotation.y, Math.atan2(stick.x, stick.y) + camYaw, dt * 12);
       let want = 0;
       if (power > 0.1 || running) { speed = (running || power > 0.95) ? 2 : 1; want = speed === 2 ? 5 : 1.9; }
       const r = player.root.rotation.y, grip = Math.min(1, (grounded ? 9 : 1.5) * dt);
@@ -967,28 +1064,42 @@ renderer.setAnimationLoop(() => {
       pose = meal.sit ? 'sit' : null;
     } else if (state === 'bus') {
       pose = 'sit';
-      if (moving) {
-        bus.position.x = THREE.MathUtils.clamp(bus.position.x + busDir * 6 * dt, 0, 40);
+      const left = busDir > 0 ? 40 - bus.position.x : bus.position.x;
+      busV = moving ? Math.min(busV + 1.8 * dt, 9, Math.sqrt(2 * 2 * left) + 0.2) : Math.max(0, busV - 3 * dt);
+      if (busV) {
+        bus.position.x = THREE.MathUtils.clamp(bus.position.x + busDir * busV * dt, 0, 40);
+        for (const w of busWheels) w.rotation.x += busDir * busV * dt / 0.45;
         if (bus.position.x === (busDir > 0 ? 40 : 0)) {
-          moving = false; say2('स्टॉप आ गया। ⬇️ उतरो दबाएँ।', 6000);
+          moving = false; busV = 0; say2('स्टॉप आ गया। ⬇️ उतरो दबाएँ।', 6000);
           if (step === 2 && busDir > 0) next('मेरा स्टॉप आ गया।');
         }
       }
+      lamps.forEach((l, i) => l.forEach(m => m.material.color.set((i === 1) === (busDir > 0) ? 0xffffcc : 0xff2200)));
       p.set(bus.position.x, 0.2, -24);
       player.root.rotation.y = busDir * Math.PI / 2;
     } else if (state === 'boat') {
       pose = 'sit';
-      if (moving) {
-        boat.position.z = THREE.MathUtils.clamp(boat.position.z + boatDir * 4 * dt, -72, -37);
+      const goal = boatDir < 0 ? Math.PI : 0, left = Math.abs((boatDir < 0 ? -72 : -37) - boat.position.z);
+      if (moving) boat.rotation.y = turnTo(boat.rotation.y, goal, dt * 2);
+      const aligned = Math.cos(boat.rotation.y - goal) > 0.98;
+      boatV = moving && aligned ? Math.min(boatV + 1.2 * dt, 5, Math.sqrt(2 * left) + 0.2) : Math.max(0, boatV - 1.5 * dt);
+      if (boatV) {
+        boat.position.z = THREE.MathUtils.clamp(boat.position.z + boatDir * boatV * dt, -72, -37);
         if (boat.position.z === (boatDir < 0 ? -72 : -37)) {
-          moving = false; say2('किनारा आ गया। ⬇️ उतरो दबाएँ।', 6000);
+          moving = false; boatV = 0; say2('किनारा आ गया। ⬇️ उतरो दबाएँ।', 6000);
           if (step === 3 && boatDir < 0) next('हम टापू पर पहुँच गए!');
         }
       }
       p.set(40, -0.2, boat.position.z + 0.4);
-      player.root.rotation.y = boatDir < 0 ? Math.PI : 0;
+      player.root.rotation.y = boat.rotation.y;
     }
+    // પાણીના મોજાં પર હોડી ડોલે
+    boat.position.y = -0.2 + Math.sin(now / 600) * 0.05;
+    boat.rotation.z = Math.sin(now / 800) * 0.035;
+    boat.rotation.x = Math.sin(now / 950) * 0.02 - boatV * 0.01;
+    if (state === 'boat') p.y = boat.position.y;
     animate(player, dt, speed, pose);
+    player.root.rotation.z = state === 'bike' ? lean : 0;
     player.root.rotation.x = flying && speed ? 1.15 : 0;
     cape.rotation.x = flying ? (speed ? 0.25 : 0.15) + Math.sin(now / 90) * 0.08 : speed * 0.3;
 
@@ -1073,7 +1184,7 @@ renderer.setAnimationLoop(() => {
       camera.position.set(p.x + Math.sin(r) * 1.3, 1.8, p.z + Math.cos(r) * 1.3);
       camera.lookAt(p.x, 1.55, p.z);
     } else {
-      camera.position.copy(p).add(offset);
+      camera.position.set(p.x + Math.sin(camYaw) * 6.3 * Math.cos(camPitch), p.y + 1.1 + 6.3 * Math.sin(camPitch), p.z + Math.cos(camYaw) * 6.3 * Math.cos(camPitch));
       camera.lookAt(p.x, p.y + 1.1, p.z);
     }
     fightCamera(p, now);
@@ -1093,6 +1204,7 @@ renderer.setAnimationLoop(() => {
       if (dist > 2) hint = `${arrows[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8]} ${Math.round(dist)} मीटर`;
     }
     showButtons();
+    if (state === 'bike' || state === 'car') hint = Math.round(Math.abs((state === 'bike' ? bike : car).v ?? 0) * 3.6) + ' km/h';
     if (state === 'bus' || state === 'boat') hint = moving ? 'सफ़र जारी है... रोकने के लिए ⏸️ दबाएँ' : '▶️ चालू करो दबाएँ';
     if (state === 'shop') hint = 'रंग बदलकर देखें, पसंद आए तो ✅ ले लो';
     if (state === 'eat') hint = menu[meal.kind].gu + ': ' + (meal.bite + 1) + ' / ' + menu[meal.kind].bites;
