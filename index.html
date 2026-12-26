@@ -620,7 +620,7 @@ tap('up', () => lift = 1);
 tap('down', () => lift = -1);
 for (const n of ['pointerup', 'pointercancel']) for (const id of ['up', 'down']) $(id).addEventListener(n, () => lift = 0);
 for (const id of ['up', 'down']) $(id).addEventListener('pointerleave', () => lift = 0);
-tap('jump', () => { if (!flying && state === 'free' && player.root.position.y === 0) vy = 4.5; });
+tap('jump', () => { if (!flying && state === 'free' && grounded) { vy = 4.5; grounded = false; } });
 tap('punch', () => attack('punch', 20));
 tap('kick', () => attack('kick', 30));
 function setRun(on) { running = on; $('sprint').classList.toggle('on', on); $('sprint').innerHTML = on ? '✋<br>रुको' : '🏃<br>दौड़ो'; }
@@ -653,6 +653,7 @@ $('music').onclick = () => { musicOn = !musicOn; $('music').textContent = musicO
 function attack(kind, damage) {
   if (flying || state !== 'free' || player.attack || performance.now() < cineUntil) return;
   player.attack = kind; player.t = 0;
+  phys?.punch(player.root.position, player.root.rotation.y, damage > 20 ? 130 : 80);
   setMood('angry', 1500);
   const d = enemy.root.position.clone().sub(player.root.position).setY(0);
   if (step === 1 && enemy.hp && d.length() < 1.9) {
@@ -785,6 +786,56 @@ function blocked(x, z) {
   return !(land || island) || Math.abs(x) > 90 || z > 90;
 }
 
+// ---- ભૌતિકશાસ્ત્ર (Rapier) ----
+let phys = null, vx = 0, vz = 0, grounded = true;
+(async () => {
+  const R = (await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js')).default;
+  await R.init();
+  const world = new R.World({ x: 0, y: -9.81, z: 0 });
+  const fixed = (x, y, z, hx, hy, hz) => world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z));
+  fixed(0, -0.5, 28.25, 90, 0.5, 61.75); // જમીન (પાણી સિવાય)
+  for (const o of solids) fixed(o[0], 1, o[1], o[2], 1, o[3]);
+  for (const w of walls) fixed(w.x, 1.5, w.z, 1.65, 1.5, 1.65);
+  const me = world.createCollider(R.ColliderDesc.capsule(0.55, 0.3));
+  const ctl = world.createCharacterController(0.02);
+  ctl.setApplyImpulsesToDynamicBodies(true);
+  ctl.setCharacterMass(70);
+  // ધક્કો મારી શકાય તેવા ખોખા: [x, z, size, ઘનતા]
+  const props = [[2, -5, 0.7, 25], [2.8, -5, 0.7, 25], [2.4, -5, 0.6, 25], [-4, -6, 1, 90], [5, -3, 0.5, 10]].map(([x, z, k, den], i) => {
+    const y = i === 2 ? 1.05 : k / 2;
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y, z).setLinearDamping(0.3).setAngularDamping(0.5));
+    world.createCollider(R.ColliderDesc.cuboid(k / 2, k / 2, k / 2).setDensity(den).setFriction(0.7), body);
+    const m = box(k, k, k, den > 50 ? 0x6d4c41 : 0xc8934a, x, y, z);
+    return { body, m, home: { x, y, z } };
+  });
+  phys = {
+    move(p, dx, dy, dz) {
+      me.setEnabled(true);
+      me.setTranslation({ x: p.x, y: p.y + 0.87, z: p.z });
+      ctl.computeColliderMovement(me, { x: dx, y: dy, z: dz });
+      const m = ctl.computedMovement();
+      p.x += m.x; p.z += m.z; p.y = Math.max(0, p.y + m.y);
+      grounded = ctl.computedGrounded() || p.y === 0;
+      me.setTranslation({ x: p.x, y: p.y + 0.87, z: p.z });
+    },
+    step(dt, onFoot) {
+      if (!onFoot) me.setEnabled(false);
+      world.timestep = dt; world.step();
+      for (const o of props) {
+        if (o.body.translation().y < -4) { o.body.setTranslation(o.home, true); o.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+        o.m.position.copy(o.body.translation()); o.m.quaternion.copy(o.body.rotation());
+      }
+    },
+    punch(p, r, force) {
+      for (const o of props) {
+        const t = o.body.translation(), dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 1.7 && (dx * Math.sin(r) + dz * Math.cos(r)) > d * 0.5)
+          o.body.applyImpulse({ x: Math.sin(r) * force, y: force * 0.35, z: Math.cos(r) * force }, true);
+      }
+    }
+  };
+})().catch(e => console.warn('physics load failed', e));
+
 const clock = new THREE.Clock();
 const offset = V(0, 3.2, 5.5);
 let last = '';
@@ -835,16 +886,23 @@ renderer.setAnimationLoop(() => {
       pose = 'fly';
     } else if (state === 'free' && now >= cineUntil) {
       if (power > 0.1) player.root.rotation.y = Math.atan2(stick.x, stick.y);
-      if (power > 0.1 || running) {
-        speed = (running || power > 0.95) ? 2 : 1;
-        const d = (speed === 2 ? 5 : 1.9) * dt, r = player.root.rotation.y;
-        const nx = p.x + Math.sin(r) * d, nz = p.z + Math.cos(r) * d;
-        if (!blocked(nx, p.z)) p.x = nx;
-        if (!blocked(p.x, nz)) p.z = nz;
-      }
-      vy -= 12 * dt;
-      p.y = Math.max(0, p.y + vy * dt);
-      if (p.y === 0) vy = 0; else pose = 'jump';
+      let want = 0;
+      if (power > 0.1 || running) { speed = (running || power > 0.95) ? 2 : 1; want = speed === 2 ? 5 : 1.9; }
+      const r = player.root.rotation.y, grip = Math.min(1, (grounded ? 9 : 1.5) * dt);
+      vx += (Math.sin(r) * want - vx) * grip;
+      vz += (Math.cos(r) * want - vz) * grip;
+      let dx = vx * dt, dz = vz * dt;
+      if (blocked(p.x + dx, p.z)) { dx = 0; vx = 0; }
+      if (blocked(p.x + dx, p.z + dz)) { dz = 0; vz = 0; }
+      vy -= 9.81 * dt;
+      if (phys) phys.move(p, dx, vy * dt, dz);
+      else { p.x += dx; p.z += dz; p.y = Math.max(0, p.y + vy * dt); grounded = p.y === 0; }
+      if (grounded && vy < 0) vy = 0;
+      if (p.y > 0.08 && !grounded) pose = 'jump';
+      // ગુંડાને ધક્કો: ઝડપ પ્રમાણે
+      const f = enemy.root.position, ex = f.x - p.x, ez = f.z - p.z, gap = Math.hypot(ex, ez);
+      const push = gap > 0.01 ? (vx * ex + vz * ez) / gap : 0;
+      if (step === 1 && enemy.hp && gap < 0.9 && push > 2.5) { kv.set(ex / gap * push * 0.7, 0, ez / gap * push * 0.7); vx *= 0.5; vz *= 0.5; }
       // ટાસ્ક વખતે ખાલી વાહન શરૂઆતની જગ્યાએ પાછું
       if (step === 2 && bus.position.x > 0 && Math.abs(p.x - bus.position.x) > 8) bus.position.x = 0;
       if (step === 3 && boat.position.z < -37 && p.z > -40) boat.position.z = -37;
@@ -919,6 +977,9 @@ renderer.setAnimationLoop(() => {
       meal.bite = Math.floor(meal.t / 2.6);
       if (meal.bite >= menu[meal.kind].bites) finishMeal();
     } else chewing = false;
+
+    if (state !== 'free' || flying) { vx = vz = 0; grounded = true; }
+    phys?.step(dt, state === 'free' && !flying);
 
     // ગુંડો
     let foeSpeed = 0;
