@@ -654,6 +654,17 @@ const menu = {
   puri: { bites: 5, gu: 'पानीपूरी', hi: 'पानीपूरी बहुत तीखी और मज़ेदार थी!' }
 };
 const say2 = (gu, ms = 2500) => { note = gu; noteUntil = performance.now() + ms; };
+function way(x, z, p) {
+  const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+  const yaw = state === 'car' && cockpit ? car.g.rotation.y + Math.PI : camYaw;
+  const sx = dx * Math.cos(yaw) - dz * Math.sin(yaw), sy = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  const i = (Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) + 8) % 8;
+  return ['➡️ दाईं ओर', '↘️ पीछे-दाएँ', '⬇️ पीछे', '↙️ पीछे-बाएँ', '⬅️ बाईं ओर', '↖️ आगे-बाएँ', '⬆️ सामने', '↗️ आगे-दाएँ'][i] + ' ' + Math.round(d) + ' मीटर';
+}
+// फँसे आदमी के ऊपर नारंगी रोशनी
+const sos = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 30, 12),
+  new THREE.MeshBasicMaterial({ color: 0xff5a00, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
+scene.add(sos);
 function next(hindi) {
   step++;
   setMood('happy');
@@ -1275,15 +1286,16 @@ renderer.setAnimationLoop(() => {
     if (t.at) {
       beacon.position.set(t.at.x, 7, t.at.z);
       const dx = t.at.x - p.x, dz = t.at.z - p.z, dist = Math.hypot(dx, dz);
-      const arrows = ['➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️', '⬆️', '↗️'];
-      if (dist > 2) hint = `${arrows[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8]} ${Math.round(dist)} मीटर`;
+      if (dist > 2) hint = '🎯 ' + way(t.at.x, t.at.z, p);
     }
+    sos.position.set(HX, 21, HZ);
+    sos.visible = rescue === 'wait';
     showButtons();
     if (state === 'bike' || state === 'car') hint = Math.round(Math.abs((state === 'bike' ? bike : car).v ?? 0) * 3.6) + ' km/h';
     if (state === 'bus' || state === 'boat') hint = moving ? 'सफ़र जारी है... रोकने के लिए ⏸️ दबाएँ' : '▶️ चालू करो दबाएँ';
     if (state === 'shop') hint = 'रंग बदलकर देखें, पसंद आए तो ✅ ले लो';
     if (state === 'eat') hint = menu[meal.kind].gu + ': ' + (meal.bite + 1) + ' / ' + menu[meal.kind].bites;
-    if (state === 'free' && rescue !== 'done') hint += (hint ? ' | ' : '') + (rescue === 'carry' ? '🤝 आग से दूर उतारें' : '🏠🔥 आदमी फँसा है!');
+    if (state === 'free' && rescue !== 'done') hint += (hint ? ' | ' : '') + (rescue === 'carry' ? '🤝 आग से दूर उतारें' : '🔥 आदमी फँसा है: ' + way(HX, HZ, p));
     const ui = [t.text, now < noteUntil ? note : hint, '❤️ ' + Math.ceil(player.hp),
                 step === 1 ? '😈 ' + enemy.hp : ''];
     if (ui.join('|') !== last) {
