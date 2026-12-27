@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>KJ 3D Game</title>
+<meta name="claude:search" content="A 3D open-world browser game with Hindi controls. Walk, fly, drive a car or sports bike, ride a bus and boat, eat at stalls and rescue a person from a burning house.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87b5e0;touch-action:none;font-family:sans-serif;user-select:none;-webkit-user-select:none}
   canvas{display:block}
@@ -88,8 +89,8 @@ const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5e0);
-scene.fog = new THREE.Fog(0x87b5e0, 30, 110);
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 250);
+scene.fog = new THREE.Fog(0x87b5e0, 70, 250);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -126,7 +127,7 @@ for (let i = 0; i < 70; i++) {
   if ((x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
   const h = 3 + Math.random() * 7;
   box(3, h, 3, new THREE.Color().setHSL(Math.random(), 0.3, 0.6), x, h / 2, z);
-  walls.push({ x, z });
+  walls.push({ x, z, h });
 }
 
 // ફૂડ સ્ટોલ
@@ -339,9 +340,12 @@ function animate(a, dt, speed, pose) {
   }
   ang.Spine1 = (0.04 + 0.13 * r) * g;
   const both = (part, v) => { ang['Left' + part] = v; ang['Right' + part] = v; };
+  if (pose === 'climb') { const c = Math.sin(performance.now() / 140) * 0.6; ang.LeftArm = -2.4 + c; ang.RightArm = -2.4 - c; ang.LeftUpLeg = -0.8 - c; ang.RightUpLeg = -0.8 + c; both('Leg', 1); }
+  if (pose === 'carry') { both('Arm', -0.9); both('ForeArm', -1.1); }
+  if (pose === 'held') { both('UpLeg', -0.6); both('Leg', 0.9); both('Arm', -0.2); }
   if (pose === 'jump') { both('UpLeg', -0.7); both('Leg', 1.1); both('Arm', -0.9); }
   if (pose === 'sit') { both('UpLeg', -1.5); both('Leg', 1.5); both('Arm', -0.35); both('ForeArm', -0.8); }
-  if (pose === 'ride') { both('UpLeg', -1.3); both('Leg', 1.55); both('Arm', -1.15); both('ForeArm', -0.35); ang.Spine1 = 0.6; }
+  if (pose === 'ride') { both('UpLeg', -1.3); both('Leg', 1.55); both('Arm', -1.15); both('ForeArm', -0.35); ang.Spine1 = 0.75; }
   if (pose === 'fly') { both('UpLeg', 0); both('Leg', 0.1); both('Arm', speed ? -2.9 : -0.2); both('ForeArm', -0.1); ang.Spine1 = 0; }
   if (pose === 'wave') { both('Arm', -2.6); both('ForeArm', -0.4 - 0.5 * Math.abs(Math.sin(performance.now() / 200))); }
   if (pose === 'eat') { ang.RightArm = -0.6; ang.RightForeArm = -2.1 + Math.sin(performance.now() / 150) * 0.15; }
@@ -456,7 +460,7 @@ const HX = 22, HZ = -6, SAFE_DIST = 6;
 box(3.8, 4.6, 3.8, 0x9c6644, HX, 2.3, HZ);
 box(4.2, 0.25, 4.2, 0x5c3317, HX, 4.72, HZ);
 for (const x of [-1, 1]) box(0.8, 0.9, 0.05, 0x331100, HX + x, 2.6, HZ + 1.93);
-walls.push({ x: HX, z: HZ });
+walls.push({ x: HX, z: HZ, h: 4.85 });
 const flames = [[-1.7,4.8,1.7],[1.7,4.8,1.7],[-1.7,4.8,-1.7],[1.7,4.8,-1.7],[0,4.8,-1.8],[-1,2.9,2],[1,2.9,2]].map(([x, y, z], i) => {
   const f = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 8), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff5a00 : 0xffb000, transparent: true, opacity: 0.85 }));
   f.position.set(HX + x, y + 0.5, HZ + z); scene.add(f); return f;
@@ -484,27 +488,41 @@ function setupOutfit(model, waist, ankle) {
 
 // ---- ચહેરો અને અવાજ ----
 const shapes = { happy: ['mouthsmile', 'cheeksquint'], angry: ['browdown', 'nosesneer', 'mouthfrown', 'eyesquint'] };
-let mood = null, moodUntil = 0, closeUntil = 0, talking = false;
+let mood = null, moodUntil = 0, closeUntil = 0;
 const setMood = (m, ms = 3000) => { mood = m; moodUntil = performance.now() + ms; };
-function updateFace(a, dt, m, speaking, chewing) {
+function updateFace(a, dt, m, chewing) {
+  const sp = a.speech, ch = sp && sp.chars[Math.floor((performance.now() - sp.start) / 85)];
+  const lips = ch ? viseme(ch) : {};
   for (const f of a.faces) for (const [key, i] of Object.entries(f.morphTargetDictionary)) {
     const k = key.toLowerCase();
     let target = m && shapes[m].some(n => k.includes(n)) ? 0.8 : 0;
-    if (speaking && k === 'jawopen') target = 0.15 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
+    for (const n in lips) if (k.includes(n)) target = Math.max(target, lips[n]);
     if (chewing && k === 'jawopen') target = 0.22 * Math.abs(Math.sin(performance.now() / 120));
     if (chewing && (k === 'mouthleft' || k === 'mouthright')) target = Math.max(0, Math.sin(performance.now() / 240) * (k === 'mouthleft' ? 0.35 : -0.35));
-    f.morphTargetInfluences[i] += (target - f.morphTargetInfluences[i]) * Math.min(1, dt * 10);
+    f.morphTargetInfluences[i] += (target - f.morphTargetInfluences[i]) * Math.min(1, dt * 18);
   }
 }
-function say(text) {
-  if (!window.speechSynthesis) return;
+let focus = null;
+function viseme(ch) {
+  if (/[आाअaA]/.test(ch)) return { jawopen: 0.6 };
+  if (/[इईिीएेऐैeiEI]/.test(ch)) return { jawopen: 0.22, mouthstretch: 0.55 };
+  if (/[उऊुूओोऔौouOU]/.test(ch)) return { jawopen: 0.3, mouthpucker: 0.65, mouthfunnel: 0.45 };
+  if (/[मपबफभंmpbf]/.test(ch)) return { mouthpress: 0.6 };
+  if (/[\s.,!?।]/.test(ch)) return {};
+  return { jawopen: 0.3 };
+}
+// आवाज़ न चले तब भी होंठ हिलें
+function say(text, who = player) {
+  const chars = [...text];
+  if (who) who.speech = { chars, start: performance.now() };
+  if (!window.speechSynthesis) return chars.length * 85;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'hi-IN';
   u.pitch = 0.8;
-  u.onstart = () => talking = true;
-  u.onend = u.onerror = () => talking = false;
+  u.onstart = () => { if (who?.speech) who.speech.start = performance.now(); };
   speechSynthesis.speak(u);
+  return chars.length * 85;
 }
 
 // ---- વિલન અને ફિલ્મી ફાઇટ ----
@@ -584,7 +602,7 @@ function updateFight(dt, real, now) {
     met = true; setRun(false);
     const line = 'इस इलाके में सिर्फ़ कालिया का राज चलता है!';
     cine(3000, 'कालिया: "' + line + '"');
-    say(line);
+    say(line, enemy);
   }
 }
 function fightCamera(p, now) {
@@ -607,7 +625,7 @@ function drawMap(target) {
   const X2 = x => 130 + (x - cx) * k, Z2 = z => 130 + (z - cz) * k;
   const rect = (x, z, w, d, col) => { g.fillStyle = col; g.fillRect(X2(x - w / 2), Z2(z - d / 2), w * k, d * k); };
   const dot = (x, z, col, r = 7) => { g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(X2(x), Z2(z), r, 0, 7); g.fill(); g.stroke(); };
-  rect(cx, cz, 400, 400, '#2f7fc1');
+  rect(cx, cz, 400, 400, '#6a8f4e'); rect(0, -93.5, 200, 120, '#2f7fc1');
   rect(0, 33, 200, 133, '#6a8f4e'); rect(40, -82, 24, 16, '#d9c27a'); rect(40, -34, 4, 3, '#8b5a2b');
   rect(20, -24, 56, 6, '#444'); rect(18, 3, 62, 5, '#444');
   for (const c of cars) dot(c.g.position.x, c.g.position.z, '#1565c0', 5);
@@ -668,7 +686,12 @@ function chat(h) {
   const line = h.lines[h.n++ % 2];
   // आवाज़ न चले तो भी बातचीत स्क्रीन पर दिखे
   say2('आप: नमस्ते! आप कैसे हैं? 💬 पड़ोसी: ' + line, 6000);
-  say('नमस्ते! आप कैसे हैं? ... ' + line);
+  const q = player.root.position, n = h.who.root;
+  n.rotation.y = Math.atan2(q.x - n.position.x, q.z - n.position.z);
+  player.root.rotation.y = n.rotation.y + Math.PI;
+  const t = say('नमस्ते! आप कैसे हैं?', player);
+  focus = { a: player, until: performance.now() + t + 300 };
+  setTimeout(() => { focus = { a: h.who, until: performance.now() + say(line, h.who) + 600 }; }, t + 300);
 }
 const tasks = [
   { text: 'टास्क 1: फ़ूड स्टॉल पर जाकर बर्गर खाओ', at: V(0, 0, -9.8) },
@@ -768,7 +791,6 @@ const tap = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDe
 tap('fly', () => {
   if (state !== 'free' || performance.now() < cineUntil) return;
   const p = player.root.position;
-  if (flying && blocked(p.x, p.z)) return say2('यहाँ नहीं उतर सकते। खुली ज़मीन के ऊपर जाएँ।');
   flying = !flying; vy = 0; setRun(false);
   if (flying) p.y = Math.max(p.y, 1.5);
   $('fly').classList.toggle('on', flying);
@@ -933,16 +955,83 @@ function ride(g, o, dt, s) {
   const rate = Math.min(Math.abs(v) / s.base * 0.6, s.grip * 9.81 / Math.max(Math.abs(v), 0.1));
   const w = -stick.x * rate * Math.sign(v);
   g.rotation.y += w * dt;
-  const a = g.rotation.y, nose = Math.sign(v) * s.base * 0.8;
-  const x = g.position.x + Math.sin(a) * v * dt, z = g.position.z + Math.cos(a) * v * dt;
-  if (blocked(x + Math.sin(a) * nose, z + Math.cos(a) * nose)) {
-    if (Math.abs(v) > 6) say2('ટક્કર! ધીમે ચલાવો।');
-    v = -v * 0.15;                       // અથડાઈને સહેજ પાછું
-  } else { g.position.x = x; g.position.z = z; }
+  const a = g.rotation.y;
+  g.position.x += Math.sin(a) * v * dt; g.position.z += Math.cos(a) * v * dt;
+  g.position.y += (Math.max(-0.35, top(g.position.x, g.position.z)) - g.position.y) * Math.min(1, dt * 8);
   o.v = v;
   return w;
 }
-function board(v) { state = v; moving = false; stick.x = stick.y = 0; setRun(false); vy = 0; }
+// ---- इंजन की आवाज़ ----
+let engine = null;
+function engineStart() {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  audio ||= new C(); audio.resume();
+  if (engine) return;
+  const filter = audio.createBiquadFilter(), gain = audio.createGain();
+  filter.type = 'lowpass'; gain.gain.value = 0; filter.connect(gain).connect(audio.destination);
+  const oscs = ['sawtooth', 'square', 'sawtooth'].map(type => {
+    const o = audio.createOscillator(); o.type = type; o.connect(filter); o.start(); return o;
+  });
+  // सड़क/हवा/पानी का शोर
+  const buf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource(), low = audio.createBiquadFilter(), noise = audio.createGain();
+  src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 500; noise.gain.value = 0;
+  src.connect(low).connect(noise).connect(audio.destination); src.start();
+  engine = { filter, gain, oscs, noise };
+}
+document.addEventListener('visibilitychange', () => document.hidden ? audio?.suspend() : audio?.resume());
+function engineSound() {
+  if (!engine) return;
+  // [खड़े होने पर Hz, पूरी रफ़्तार पर बढ़त, अधिकतम रफ़्तार, गियर, आवाज़, filter]
+  const spec = { bike: [55, 150, 24, 5, 0.07, 1400], car: [38, 75, 16, 4, 0.08, 700], bus: [28, 40, 9, 3, 0.13, 350], boat: [33, 35, 5, 1, 0.1, 450] }[state];
+  const now = audio.currentTime;
+  if (!spec) { engine.gain.gain.setTargetAtTime(0, now, 0.15); engine.noise.gain.setTargetAtTime(0, now, 0.15); return; }
+  const [idle, range, max, gears, loud, cut] = spec;
+  const v = Math.abs(state === 'bus' ? busV : state === 'boat' ? boatV : (state === 'bike' ? bike : car).v ?? 0);
+  const k = Math.min(v / max, 1), gear = Math.min(gears - 1, Math.floor(k * gears));
+  const rev = k * gears - gear;                       // हर गियर में आवाज़ चढ़े, फिर गिरे
+  const f = idle + range * (gear ? 0.35 + 0.65 * rev : rev) * (0.6 + 0.4 * (gear + 1) / gears);
+  engine.oscs.forEach((o, i) => o.frequency.setTargetAtTime(f * [1, 0.5, 1.015][i], now, 0.08));
+  engine.filter.frequency.setTargetAtTime(cut * (0.6 + k), now, 0.1);
+  engine.gain.gain.setTargetAtTime(loud * (0.6 + 0.4 * k), now, 0.1);
+  engine.noise.gain.setTargetAtTime(0.12 * k, now, 0.2);
+}
+
+// ---- हाथ से हैंडल / स्टीयरिंग पकड़ना (IK) ----
+function gripHand(side, target) {
+  const hand = player.root.getObjectByName(side + 'Hand');
+  if (!hand) return;
+  const q = new THREE.Quaternion(), w = new THREE.Quaternion(), pw = new THREE.Quaternion();
+  for (let n = 0; n < 10; n++) for (const name of [side + 'ForeArm', side + 'Arm']) {
+    const b = bones_of(name), j = b.getWorldPosition(V(0, 0, 0)), e = hand.getWorldPosition(V(0, 0, 0));
+    q.setFromUnitVectors(e.sub(j).normalize(), target.clone().sub(j).normalize());
+    b.getWorldQuaternion(w); b.parent.getWorldQuaternion(pw);
+    b.quaternion.copy(pw.invert().multiply(q).multiply(w));
+    b.updateWorldMatrix(false, true);
+  }
+}
+const bones_of = n => player.root.getObjectByName(n);
+function holdWheel() {
+  const head = bones_of('Head');
+  head?.scale.setScalar(state === 'car' && cockpit ? 0.001 : 1);   // अंदर के दृश्य में सिर न दिखे
+  if (state !== 'bike' && state !== 'car') return;
+  scene.updateMatrixWorld();
+  if (state === 'bike') {
+    for (const [side, x] of [['Left', 0.29], ['Right', -0.29]]) gripHand(side, fork.localToWorld(V(x, 1.02, -0.24)));
+  } else if (car.steer) {
+    const b = new THREE.Box3().setFromObject(car.steer), c = b.getCenter(V(0, 0, 0)), a = car.g.rotation.y;
+    const turn = stick.x * 0.8, R = 0.17;
+    for (const [side, k] of [['Left', 1], ['Right', -1]]) {
+      const x = Math.cos(turn) * R * k, y = Math.sin(turn) * R * k;   // पहिए के साथ हाथ भी घूमें
+      gripHand(side, V(c.x + Math.cos(a) * x, c.y + y, c.z - Math.sin(a) * x));
+    }
+  }
+}
+
+function board(v) {
+  engineStart(); state = v; moving = false; stick.x = stick.y = 0; setRun(false); vy = 0; }
 function leave() {
   if (state === 'bus') player.root.position.set(bus.position.x, 0, -21.8);
   if (state === 'boat') player.root.position.set(40, 0, boat.position.z > -55 ? -34 : -75.5);
@@ -953,6 +1042,28 @@ function drive() {
   if (state === 'bus') { if (!moving && (bus.position.x === 0 || bus.position.x === 40)) busDir = bus.position.x ? -1 : 1; }
   else if (!moving && (boat.position.z === -37 || boat.position.z === -72)) boatDir = boat.position.z > -55 ? -1 : 1;
   moving = !moving;
+}
+// ---- बचाव: एक बटन, हीरो छत तक जाए, आदमी को बाहों में उठाए और नीचे लाए ----
+let glide = null;
+const fly = (to, time, done) => glide = { from: player.root.position.clone(), to, time, t: 0, done };
+function saved_man() {
+  const p = player.root.position;
+  rescue = 'done';
+  const x = p.x + 1, z = p.z;
+  victim.root.rotation.set(0, Math.atan2(p.x - x, 0), 0);
+  victim.root.position.set(x, top(x, z), z);
+  focus = { a: victim, until: performance.now() + say('धन्यवाद! आपने मेरी जान बचा ली।', victim) + 500 };
+  say2('🏆 शाबाश! आपने आदमी को बचा लिया!', 5000);
+}
+function rescueMan() {
+  if (!suit) { suit = true; dress(); $('suit').classList.add('on'); cape.visible = true; }
+  flying = false; lift = 0; vy = 0; setRun(false);
+  $('fly').classList.remove('on'); $('alt').style.display = 'none';
+  say2('🤝 पकड़ो मेरा हाथ!', 4000);
+  fly(V(HX, 4.9, HZ + 0.3), 1.3, () => {
+    rescue = 'carry'; say('घबराओ मत, मैं तुम्हें बचा लूँगा!');
+    fly(V(HX, 0, HZ + 7.5), 2.8, saved_man);
+  });
 }
 function buttons() {
   const p = player.root.position;
@@ -974,7 +1085,7 @@ function buttons() {
     const q = player.root.position, g = car.g.position;
     state = 'free';
     for (const [a, b] of [[0, 1.8], [0, -1.8], [1.8, 0], [-1.8, 0]]) {
-      q.set(g.x + a, 0, g.z + b);
+      q.set(g.x + a, top(g.x + a, g.z + b), g.z + b);
       if (!blocked(q.x, q.z)) break;
     }
     car = null; seat(false);
@@ -982,15 +1093,14 @@ function buttons() {
   if (state === 'bike') return Math.abs(bike.v) > 0.5 ? [] : [['⬇️ बाइक से उतरें', () => {
     state = 'free'; bike.v = 0; lean = 0; bike.rotation.z = 0;
     const a = bike.rotation.y, g = bike.position;
-    for (const k of [1, -1]) { p.set(g.x + Math.cos(a) * k, 0, g.z - Math.sin(a) * k); if (!blocked(p.x, p.z)) break; }
+    p.set(g.x + Math.cos(a), top(g.x + Math.cos(a), g.z - Math.sin(a)), g.z - Math.sin(a));
   }]];
   if (state !== 'free') return [];
   const list = [];
-  if (rescue === 'wait' && flying && near(HX, HZ, 3) && p.y > 3.5 && p.y < 8) list.push(['🤝 आदमी को बचाओ', () => {
-    if (!suit) return say2('पहले 🔥 फायर सूट पहनें!');
-    rescue = 'carry'; say('घबराओ मत, मैं तुम्हें बचा लूँगा!'); say2('पकड़ लिया! आग से दूर खुली ज़मीन पर उतारें।', 5000);
-  }]);
-  if (flying || p.y > 0.5) return list;
+  if (glide) return [];
+  if (rescue === 'wait' && near(HX, HZ, 9)) list.push(['🤝 आदमी को उठाकर बचाओ', rescueMan]);
+  if (rescue === 'carry') return list;
+  if (flying || p.y - top(p.x, p.z) > 0.5) return list;
   if (near(bike.position.x, bike.position.z, 2)) list.push(['🏍️ बाइक चलाएँ', () => { bike.v = 0; board('bike'); }]);
   for (const c of cars) if (near(c.g.position.x, c.g.position.z, 2.8)) list.push(['🚗 गाड़ी चलाएँ', () => { car = c; c.v = 0; cockpit = true; seat(true); board('car'); }]);
   for (const h of homes) if (near(h.x, h.z - 1, 2.2)) list.push(['💬 बात करें', () => chat(h)]);
@@ -1042,6 +1152,55 @@ function blocked(x, z) {
   const land = z > -33.5 || (Math.abs(x - 40) < 2 && z > -35.5);
   const island = Math.abs(x - 40) < 11.7 && z < -74.2 && z > -89.7;
   return !(land || island) || Math.abs(x) > 90 || z > 90;
+}
+
+// ---- अनंत ज़मीन, पहाड़, इमारतें; कहीं रुकावट नहीं ----
+for (const [w, d, x, z] of [[20200, 10000, 0, 5099.5], [20200, 10000, 0, -5153.5], [10000, 253, 5100, -27], [10000, 253, -5100, -27]])
+  box(w, 1, d, 0x6a8f4e, x, -0.5, z).castShadow = false;
+box(20000, 0.04, 5, 0x444444, 0, 0.012, 3).castShadow = false;
+const CELL = 60, cells = new Map();
+const rnd = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+const coneGeo = new THREE.ConeGeometry(1, 1, 18), cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+const paint = [0x5d7a45, 0x8a7a66, 0xe9c46a, 0x90caf9, 0xf4a6c0, 0x2e6b30, 0x6b4a2b].map(color => new THREE.MeshStandardMaterial({ color }));
+function makeCell(i, j) {
+  const g = new THREE.Group(), x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
+  const c = { g, x, z, kind: null };
+  const put = (geo, m, px, y, pz, sx, sy, sz) => {
+    const o = new THREE.Mesh(geo, paint[m]); o.position.set(px, y, pz); o.scale.set(sx, sy, sz); o.receiveShadow = true; g.add(o);
+  };
+  if (!(x > -130 && x < 130 && z > -190 && z < 130) && Math.abs(z - 3) > 30) {
+    const k = rnd(i, j, 1);
+    if (k < 0.3) { c.kind = 'hill'; c.r = 16 + rnd(i, j, 2) * 12; c.h = 8 + rnd(i, j, 3) * 18; put(coneGeo, k < 0.18 ? 0 : 1, x, c.h / 2, z, c.r, c.h, c.r); }
+    else if (k < 0.55) { c.kind = 'house'; c.r = 5; c.h = 4 + rnd(i, j, 2) * 9; put(cubeGeo, 2 + Math.floor(rnd(i, j, 3) * 3), x, c.h / 2, z, 10, c.h, 10); }
+    else for (let n = 0; n < 6; n++) {
+      const tx = x + (rnd(i, j, 10 + n) - 0.5) * 50, tz = z + (rnd(i, j, 20 + n) - 0.5) * 50;
+      put(cubeGeo, 6, tx, 1, tz, 0.4, 2, 0.4); put(coneGeo, 5, tx, 3.5, tz, 1.6, 3.5, 1.6);
+    }
+  }
+  scene.add(g);
+  return c;
+}
+let lastCell = '';
+function world(p) {
+  const a = Math.floor(p.x / CELL), b = Math.floor(p.z / CELL);
+  if (a + ',' + b === lastCell) return;
+  lastCell = a + ',' + b;
+  for (let i = a - 4; i <= a + 4; i++) for (let j = b - 4; j <= b + 4; j++)
+    if (!cells.has(i + ',' + j)) cells.set(i + ',' + j, makeCell(i, j));
+  for (const [key, c] of cells) if (Math.hypot(c.x - p.x, c.z - p.z) > CELL * 7) { scene.remove(c.g); cells.delete(key); }
+}
+const isWater = (x, z) => Math.abs(x) < 100 && z < -33.5 && z > -153.5 &&
+  !(Math.abs(x - 40) < 2 && z > -35.5) && !(Math.abs(x - 40) < 12 && Math.abs(z + 82) < 8);
+// उस जगह पैर कितनी ऊँचाई पर टिकें
+function top(x, z) {
+  if (isWater(x, z)) return -1.35;
+  let h = 0;
+  for (const o of solids) if (Math.abs(x - o[0]) < o[2] + 0.1 && Math.abs(z - o[1]) < o[3] + 0.1) h = Math.max(h, o[4] ?? 2.2);
+  for (const w of walls) if (Math.abs(x - w.x) < 1.6 && Math.abs(z - w.z) < 1.6) h = Math.max(h, w.h);
+  const c = cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
+  if (c?.kind === 'hill') h = Math.max(h, c.h * (1 - Math.hypot(x - c.x, z - c.z) / c.r));
+  if (c?.kind === 'house' && Math.abs(x - c.x) < 5 && Math.abs(z - c.z) < 5) h = Math.max(h, c.h);
+  return h;
 }
 
 // ---- ભૌતિકશાસ્ત્ર (Rapier) ----
@@ -1101,6 +1260,7 @@ renderer.setAnimationLoop(() => {
   const real = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
   const dt = real * (now < slowUntil ? 0.22 : 1);
+  engineSound();
   if (document.body.classList.contains('pano')) {
     const fov = THREE.MathUtils.clamp(camDist * 9, 30, 65);
     const lim = Math.max(0, panoHalf - THREE.MathUtils.degToRad(fov / 2));
@@ -1125,8 +1285,8 @@ renderer.setAnimationLoop(() => {
     if (state === 'car') {
       const g = car.g.position;
       ride(car.g, car, dt, { acc: 4.5, brake: 8, max: 16, base: 1.8, grip: 0.8 });
-      p.set(g.x, -0.15, g.z);
-      player.root.visible = !cockpit;
+      p.set(g.x, g.y - 0.15, g.z);
+      player.root.visible = true;
       if (car.steer) car.steer.rotation.z = stick.x * 1.2;
       player.root.rotation.y = car.g.rotation.y;
       if (!cockpit && !look1) camYaw = turnTo(camYaw, car.g.rotation.y + Math.PI, dt * 3);
@@ -1143,17 +1303,26 @@ renderer.setAnimationLoop(() => {
       if (Math.abs(v) > 2) phys?.punch(p, bike.rotation.y, Math.abs(v) * dt * 120);
       if (!look1) camYaw = turnTo(camYaw, bike.rotation.y + Math.PI, dt * 3);
       pose = 'ride';
+    } else if (glide) {
+      const g = glide;
+      g.t = Math.min(1, g.t + dt / g.time);
+      const k = THREE.MathUtils.smoothstep(g.t, 0, 1);
+      p.lerpVectors(g.from, g.to, k);
+      p.y += Math.sin(Math.PI * k) * 2.5;
+      player.root.rotation.y = rescue === 'carry' ? Math.atan2(g.to.x - g.from.x, g.to.z - g.from.z) : Math.atan2(HX - g.from.x, HZ + 0.8 - g.from.z);
+      grounded = false;
+      if (g.t === 1) { glide = null; grounded = true; g.done(); }
     } else if (flying && state === 'free' && now >= cineUntil) {
       if (power > 0.1) player.root.rotation.y = turnTo(player.root.rotation.y, Math.atan2(stick.x, stick.y) + camYaw, dt * 12);
       if (power > 0.1 || running) {
         speed = (running || power > 0.95) ? 2 : 1;
         const d = (speed === 2 ? 9 : 4) * dt, r = player.root.rotation.y;
-        p.x = THREE.MathUtils.clamp(p.x + Math.sin(r) * d, -90, 90);
-        p.z = THREE.MathUtils.clamp(p.z + Math.cos(r) * d, -150, 90);
+        p.x += Math.sin(r) * d;
+        p.z += Math.cos(r) * d;
       }
       // ઘરની ઉપર છતથી નીચે ન જવાય; જમીનથી થોડું ઉપર જ રહે
-      const floor = Math.abs(p.x - HX) < 2.1 && Math.abs(p.z - HZ) < 2.1 ? 4.9 : 0.3;
-      p.y = THREE.MathUtils.clamp(p.y + lift * 4 * dt, floor, 25);
+      const floor = Math.max(0.3, top(p.x, p.z) + 0.05);
+      p.y = THREE.MathUtils.clamp(p.y + lift * 6 * dt, floor, 60);
       pose = 'fly';
     } else if (state === 'free' && now >= cineUntil) {
       if (power > 0.1) player.root.rotation.y = turnTo(player.root.rotation.y, Math.atan2(stick.x, stick.y) + camYaw, dt * 12);
@@ -1162,14 +1331,18 @@ renderer.setAnimationLoop(() => {
       const r = player.root.rotation.y, grip = Math.min(1, (grounded ? 9 : 1.5) * dt);
       vx += (Math.sin(r) * want - vx) * grip;
       vz += (Math.cos(r) * want - vz) * grip;
-      let dx = vx * dt, dz = vz * dt;
-      if (blocked(p.x + dx, p.z)) { dx = 0; vx = 0; }
-      if (blocked(p.x + dx, p.z + dz)) { dz = 0; vz = 0; }
-      vy -= 9.81 * dt;
-      if (phys) phys.move(p, dx, vy * dt, dz);
-      else { p.x += dx; p.z += dz; p.y = Math.max(0, p.y + vy * dt); grounded = p.y === 0; }
-      if (grounded && vy < 0) vy = 0;
-      if (p.y > 0.08 && !grounded) pose = 'jump';
+      const nx = p.x + vx * dt, nz = p.z + vz * dt;
+      if (top(nx, nz) > p.y + 0.5) {          // सामने ऊँचाई: चढ़ो
+        p.y += 4.5 * dt; vy = 0; grounded = true; pose = 'climb';
+      } else {
+        const wet = isWater(p.x, p.z) ? 0.55 : 1;
+        p.x += vx * dt * wet; p.z += vz * dt * wet;
+        const floor = top(p.x, p.z);
+        vy -= 9.81 * dt;
+        if (vy <= 0 && p.y <= floor + 0.35) { p.y = floor > p.y ? Math.min(floor, p.y + 6 * dt) : floor; vy = 0; grounded = true; }
+        else { p.y += vy * dt; grounded = false; pose = 'jump'; }
+      }
+      if (speed) phys?.punch(p, r, 250 * dt);
       // ગુંડાને ધક્કો: ઝડપ પ્રમાણે
       const f = enemy.root.position, ex = f.x - p.x, ez = f.z - p.z, gap = Math.hypot(ex, ez);
       const push = gap > 0.01 ? (vx * ex + vz * ez) / gap : 0;
@@ -1218,9 +1391,10 @@ renderer.setAnimationLoop(() => {
     boat.rotation.z = Math.sin(now / 800) * 0.035;
     boat.rotation.x = Math.sin(now / 950) * 0.02 - boatV * 0.01;
     if (state === 'boat') p.y = boat.position.y;
-    animate(player, dt, speed, pose);
+    animate(player, dt, rescue === 'carry' && flying ? 0 : speed, rescue === 'carry' ? 'carry' : pose);
     player.root.rotation.z = state === 'bike' ? lean : 0;
-    player.root.rotation.x = flying && speed ? 1.15 : 0;
+    holdWheel();
+    player.root.rotation.x = flying && speed && rescue !== 'carry' ? 1.15 : 0;
     cape.rotation.x = flying ? (speed ? 0.25 : 0.15) + Math.sin(now / 90) * 0.08 : speed * 0.3;
 
     // આગ અને બचायવ
@@ -1232,13 +1406,14 @@ renderer.setAnimationLoop(() => {
     }
     let victimPose = 'wave';
     if (rescue === 'carry') {
-      victimPose = 'sit';
-      victim.root.position.set(p.x, Math.max(0, p.y - 0.5), p.z);
-      victim.root.rotation.y = player.root.rotation.y;
-      if (!flying && p.y === 0 && fromFire > SAFE_DIST) {
-        rescue = 'done'; victim.root.position.set(p.x + 0.9, 0, p.z);
-        setMood('happy'); say('धन्यवाद! आपने मेरी जान बचा ली।'); say2('🏆 शाबाश! आपने आदमी को बचा लिया!', 5000);
-      }
+      victimPose = 'held';
+      const a = player.root.rotation.y, up = V(0, 1, 0);
+      // पीठ के बल, हीरो की दोनों बाहों पर आड़ा
+      victim.root.quaternion.setFromAxisAngle(up, a)
+        .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2));
+      victim.root.position.set(p.x + Math.sin(a) * 0.45 + Math.cos(a) * 0.9, p.y + 1.15, p.z + Math.cos(a) * 0.45 - Math.sin(a) * 0.9);
+      if (!glide && state === 'free' && p.y - top(p.x, p.z) < 0.6 && fromFire > SAFE_DIST) saved_man();
     } else if (rescue === 'done') victimPose = null;
     animate(victim, dt, 0, victimPose);
 
@@ -1267,7 +1442,8 @@ renderer.setAnimationLoop(() => {
     } else chewing = false;
 
     if (state !== 'free' || flying) { vx = vz = 0; grounded = true; }
-    phys?.step(dt, state === 'free' && !flying);
+    phys?.step(dt, false);
+    world(p);
 
     // ગુંડો
     let foeSpeed = 0;
@@ -1288,8 +1464,9 @@ renderer.setAnimationLoop(() => {
     updateFight(dt, real, now);
     updateRag(dt);
 
-    updateFace(player, dt, now < moodUntil ? mood : null, talking, chewing);
-    updateFace(enemy, dt, 'angry', false);
+    updateFace(player, dt, now < moodUntil ? mood : null, chewing);
+    for (const a of [victim, ...homes.map(h => h.who)]) updateFace(a, dt, null);
+    updateFace(enemy, dt, 'angry');
 
     // કેમેરા
     const r = player.root.rotation.y;
@@ -1305,9 +1482,15 @@ renderer.setAnimationLoop(() => {
       camera.lookAt(p.x, 1.55, p.z);
     } else {
       camera.position.set(p.x + Math.sin(camYaw) * camDist * Math.cos(camPitch), p.y + 1.1 + camDist * Math.sin(camPitch), p.z + Math.cos(camYaw) * camDist * Math.cos(camPitch));
+      camera.position.y = Math.max(camera.position.y, top(camera.position.x, camera.position.z) + 0.6);
       camera.lookAt(p.x, p.y + 1.1, p.z);
     }
     fightCamera(p, now);
+    if (focus && now < focus.until && !speed) {      // बोलने वाले का चेहरा पास से
+      const q = focus.a.root.position, a = focus.a.root.rotation.y + 0.35;
+      camera.position.set(q.x + Math.sin(a) * 1.3, q.y + 1.75, q.z + Math.cos(a) * 1.3);
+      camera.lookAt(q.x, q.y + 1.6, q.z);
+    }
     sun.position.copy(p).add(V(5, 10, 5));
     sun.target.position.copy(p);
 
