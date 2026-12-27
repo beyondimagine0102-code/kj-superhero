@@ -899,15 +899,18 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => touches
 addEventListener('wheel', e => zoom(e.deltaY > 0 ? 1.1 : 0.9));
 
 // ---- 360° ફોટો લોકેશન ----
-const panoScene = new THREE.Scene(), panoCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.01, 10);
+const panoScene = new THREE.Scene(), panoCam = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 600);
+// फ़ोटो न हो तो game की उसी जगह का 360° दृश्य
+const spots = { 'ghar.png': [37, -4], 'nadi.png': [40, -34], 'talav.png': [20, -60], 'gaam.png': [0, -6], 'tapu.png': [40, -80] };
+let panoSpot = null;
 panoCam.rotation.order = 'YXZ';
 let panoMesh = null, panoHalf = 0, panoWant = '';
 function showPano(src) {
-  panoWant = src;
+  panoWant = src; panoSpot = null;
   if (panoMesh) { panoScene.remove(panoMesh); panoMesh.material.map.dispose(); panoMesh.geometry.dispose(); panoMesh = null; }
   $('panoMsg').textContent = 'लोड हो रहा है...';
   const img = new Image();
-  img.onerror = () => { if (src === panoWant) $('panoMsg').textContent = src + ' नहीं मिली। 📁 से फ़ोटो चुनें।'; };
+  img.onerror = () => { if (src === panoWant) { panoSpot = spots[src]; $('panoMsg').textContent = panoSpot ? '👆 घुमाकर 360° देखें (अपनी फ़ोटो के लिए 📁)' : 'फ़ोटो नहीं खुली। 📁 से दूसरी चुनें।'; } };
   img.onload = () => {
     if (src !== panoWant) return;
     const k = Math.min(1, 4096 / img.width), W = Math.round(img.width * k), H = Math.round(img.height * k);
@@ -1266,7 +1269,12 @@ renderer.setAnimationLoop(() => {
     const lim = Math.max(0, panoHalf - THREE.MathUtils.degToRad(fov / 2));
     panoCam.fov = fov; panoCam.aspect = camera.aspect; panoCam.updateProjectionMatrix();
     panoCam.rotation.set(THREE.MathUtils.clamp((0.6 - camPitch) * 0.6, -lim, lim), -camYaw, 0);
-    renderer.render(panoScene, panoCam);
+    panoCam.position.set(0, 0, 0);
+    if (!panoMesh && panoSpot) {
+      panoCam.position.set(panoSpot[0], 2.5, panoSpot[1]);
+      panoCam.rotation.set((0.6 - camPitch) * 0.8, -camYaw, 0);
+      renderer.render(scene, panoCam);
+    } else renderer.render(panoScene, panoCam);
     return;
   }
   if (player) {
