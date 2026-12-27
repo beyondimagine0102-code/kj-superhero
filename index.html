@@ -82,6 +82,7 @@
 <div id="act">
   <button id="jump">⤴️<br>कूदो</button><button id="punch">👊<br>मुक्का</button>
   <button id="kick">🦵<br>लात</button><button id="sprint">🏃<br>दौड़ो</button>
+  <button id="spin">🌀<br>घूम लात</button><button id="block">🛡️<br>बचाव</button>
   <button id="zap">⚡<br>करंट</button>
 </div>
 <script type="module">
@@ -128,10 +129,35 @@ for (let x = -4; x < 46; x += 4) box(2, 0.02, 0.2, 0xffffff, x, 0.06, -24);
 const walls = [];
 for (let i = 0; i < 70; i++) {
   const x = Math.random() * 140 - 70, z = Math.random() * 90 - 25;
-  if ((x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
+  if (Math.hypot(x + 22, z + 8) < 10 || Math.hypot(x + 10, z + 2) < 4 || (x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
   const h = 3 + Math.random() * 7;
   box(3, h, 3, new THREE.Color().setHSL(Math.random(), 0.3, 0.6), x, h / 2, z);
   walls.push({ x, z, h });
+}
+
+const TX = -22, TZ = -8, TH = 14;
+box(8, TH, 8, 0x6c7a89, TX, TH / 2, TZ);
+for (let y = 2; y < TH; y += 2.5) box(8.1, 0.9, 8.1, 0x9fd3f0, TX, y, TZ);
+box(5, 0.06, 5, 0x333333, TX, TH + 0.03, TZ);
+for (const [w, d, x] of [[0.4, 3, -1], [0.4, 3, 1], [2, 0.4, 0]]) box(w, 0.04, d, 0xffdd00, TX + x, TH + 0.08, TZ);
+for (const x of [-1, 1]) box(0.15, TH + 2.5, 0.15, 0x222222, TX + x, TH / 2 + 1.25, TZ + 5.4);
+const cabin = new THREE.Group(); cabin.position.set(TX, 0, TZ + 4.7); scene.add(cabin);
+box(1.8, 0.1, 1.4, 0xd4af37, 0, 0.05, 0, cabin); box(1.8, 0.1, 1.4, 0xd4af37, 0, 2.4, 0, cabin);
+for (const x of [-0.85, 0.85]) box(0.08, 2.4, 1.4, 0xd4af37, x, 1.2, 0, cabin);
+let ride2 = null;
+function lift2(up) { ride2 = { up }; state = 'lift'; cabin.position.y = up ? 0 : TH; setRun(false); moving = false; }
+const heli = new THREE.Group(); heli.position.set(-10, 0, -2); scene.add(heli);
+box(1.5, 1.2, 2.2, 0xd62828, 0, 1.05, 0, heli); box(1.3, 0.6, 0.1, 0x99ccee, 0, 1.25, 1.12, heli);
+box(0.3, 0.3, 2.4, 0xd62828, 0, 1.3, -2.2, heli); box(0.08, 0.9, 0.5, 0xffcc33, 0, 1.7, -3.3, heli);
+for (const x of [-0.7, 0.7]) { box(0.1, 0.1, 2.4, 0x222222, x, 0.1, 0, heli); box(0.08, 0.4, 0.08, 0x222222, x, 0.3, 0, heli); }
+const rotor = new THREE.Group(); rotor.position.y = 1.85; heli.add(rotor);
+box(6, 0.05, 0.22, 0x222222, 0, 0, 0, rotor); box(0.22, 0.05, 6, 0x222222, 0, 0, 0, rotor);
+function heliIn() { state = 'heli'; lift = 0; vy = 0; setRun(false); $('alt').style.display = 'flex'; player.root.visible = false; say2('▲ ▼ से ऊपर-नीचे, जॉयस्टिक से उड़ाएँ', 5000); }
+function heliOut() {
+  const g = heli.position, q = player.root.position;
+  for (const [a, b] of [[1.4, 0], [-1.4, 0], [0, 1.7], [0, 0]]) { q.set(g.x + a, top(g.x + a, g.z + b), g.z + b); if (Math.abs(q.y - g.y) < 0.5) break; }
+  if (Math.abs(q.y - g.y) >= 0.5) q.set(g.x, g.y, g.z);
+  state = 'free'; lift = 0; $('alt').style.display = 'none'; player.root.visible = true;
 }
 
 // ફૂડ સ્ટોલ
@@ -347,18 +373,30 @@ function animate(a, dt, speed, pose) {
   if (pose === 'climb') { const c = Math.sin(performance.now() / 140) * 0.6; ang.LeftArm = -2.4 + c; ang.RightArm = -2.4 - c; ang.LeftUpLeg = -0.8 - c; ang.RightUpLeg = -0.8 + c; both('Leg', 1); }
   if (pose === 'carry') { both('Arm', -0.9); both('ForeArm', -1.1); }
   if (pose === 'held') { both('UpLeg', -0.6); both('Leg', 0.9); both('Arm', -0.2); }
+  if (pose === 'swim') { const t = performance.now() / (speed ? 180 : 420); ang.LeftArm = -1.6 + Math.sin(t) * 1.5; ang.RightArm = -1.6 - Math.sin(t) * 1.5; ang.LeftForeArm = ang.RightForeArm = -0.25; ang.LeftUpLeg = Math.sin(t * 2) * 0.4; ang.RightUpLeg = -ang.LeftUpLeg; both('Leg', 0.25); ang.Spine1 = -0.15; }
   if (pose === 'jump') { both('UpLeg', -0.7); both('Leg', 1.1); both('Arm', -0.9); }
   if (pose === 'sit') { both('UpLeg', -1.5); both('Leg', 1.5); both('Arm', -0.35); both('ForeArm', -0.8); }
   if (pose === 'ride') { both('UpLeg', -1.3); both('Leg', 1.55); both('Arm', -1.15); both('ForeArm', -0.35); ang.Spine1 = 0.75; }
   if (pose === 'fly') { both('UpLeg', 0); both('Leg', 0.1); both('Arm', speed ? -2.9 : -0.2); both('ForeArm', -0.1); ang.Spine1 = 0; }
   if (pose === 'wave') { both('Arm', -2.6); both('ForeArm', -0.4 - 0.5 * Math.abs(Math.sin(performance.now() / 200))); }
   if (pose === 'eat') { ang.RightArm = -0.6; ang.RightForeArm = -2.1 + Math.sin(performance.now() / 150) * 0.15; }
+  if (a.block) { ang.LeftArm = ang.RightArm = -1; ang.LeftForeArm = ang.RightForeArm = -2; ang.LeftUpLeg = -0.35; ang.LeftLeg = 0.5; }
   if (a.attack) {
     a.t += dt;
     const k = Math.sin(Math.min(1, a.t / 0.4) * Math.PI);
     if (a.attack === 'zap') { ang.RightArm = -1.35; ang.RightForeArm = -0.15; }
-    else if (a.attack === 'punch') { ang.RightArm = -1.5 * k; ang.RightForeArm = -1.4 * (1 - k); ang.LeftArm = -0.5; ang.LeftForeArm = -1.8; }
-    else { ang.RightUpLeg = -1.6 * k; ang.RightLeg = 0.3 * (1 - k); ang.Spine1 = -0.2 * k; }
+    else {
+      const m = {
+        punch: { RightArm: -1.5 * k, RightForeArm: -1.4 * (1 - k), LeftArm: -0.5, LeftForeArm: -1.8 },
+        cross: { LeftArm: -1.55 * k, LeftForeArm: -1.4 * (1 - k), RightArm: -0.5, RightForeArm: -1.8, Spine1: 0.2 * k },
+        upper: { RightArm: -2.4 * k, RightForeArm: -1.6, Spine1: -0.25 * k, LeftUpLeg: -0.4 * k, LeftLeg: 0.7 * k },
+        kick: { RightUpLeg: -1.6 * k, RightLeg: 0.3 * (1 - k), Spine1: -0.2 * k, LeftArm: -0.8, LeftForeArm: -1.5 },
+        round: { LeftUpLeg: -1.9 * k, LeftLeg: 1.2 * (1 - k), Spine1: -0.45 * k, RightArm: -1, RightForeArm: -1.4 },
+        sweep: { LeftUpLeg: -1.4, LeftLeg: 2.2, RightUpLeg: -1.3 * k, RightLeg: 0.1, Spine1: 0.6, LeftArm: -0.9, RightArm: 0.6 },
+        spin: { RightUpLeg: -1.8 * k, RightLeg: 0, LeftLeg: 0.8 * k, LeftArm: -1.3, RightArm: 1, Spine1: -0.3 * k }
+      }[a.attack];
+      Object.assign(ang, m);
+    }
     if (a.t > 0.4 && a.attack !== 'zap') a.attack = null;
   }
   for (const n in ang) bend(a, n, ang[n]);
@@ -565,6 +603,21 @@ function cine(ms, line) {
   $('dlg').textContent = line;
   document.body.classList.add('cine');
 }
+let foeName = 'कालिया', foeMax = VHP, wave = 0, blocking = false, moveNo = 0;
+const foeOn = () => enemy.hp > 0 && (step === 1 || wave > 0);
+function newFoe() {
+  const p = player.root.position;
+  if (rag || state !== 'free' || flying || p.y > 1) return setTimeout(newFoe, 3000);
+  let spot;
+  for (let i = 0; i < 16 && !spot; i++) { const a = i * 0.8, x = p.x + Math.sin(a) * 8, z = p.z + Math.cos(a) * 8; if (!blocked(x, z) && !isWater(x, z)) spot = [x, z]; }
+  if (!spot) return setTimeout(newFoe, 3000);
+  const list = [['भैरव', 0x0b2a5b], ['शेरा', 0x5b3a0b], ['ज़ालिम', 0x0b4b1f], ['ड्रैगन', 0x7a0000], ['काला साया', 0x050505]];
+  const [name, color] = list[wave++ % list.length];
+  foeName = name; foeMax = enemy.hp = VHP + wave * 30; met = false; combo = 0;
+  enemy.root.traverse(o => { if (o.isMesh && (o.name.toLowerCase().includes('outfit') || o.parent?.name === 'outfit')) o.material.color.set(color); });
+  enemy.root.position.set(spot[0], 0, spot[1]); kv.set(0, 0, 0);
+  say2('⚠️ नया विलेन आया: ' + name, 4000);
+}
 function land() {
   const { damage, big } = hit; hit = null;
   const e = enemy.root.position, d = e.clone().sub(player.root.position).setY(0).normalize();
@@ -583,7 +636,7 @@ function land() {
     bits.push({ m, v: V(Math.random() * 6 - 3, Math.random() * 5, Math.random() * 6 - 3), life: 1.2 });
   }
   if (big) cine(ko ? 3500 : 1800, ko ? 'हीरो: "अब इस मोहल्ले में सिर्फ़ शांति चलेगी!"' : '');
-  if (ko) { say2('शाबाश! विलेन कालिया हार गया।'); next('अब इस मोहल्ले में सिर्फ़ शांति चलेगी!'); }
+  if (ko) { say2('शाबाश! ' + foeName + ' हार गया। नया विलेन आ रहा है...'); setTimeout(newFoe, 9000); if (step === 1) next('अब इस मोहल्ले में सिर्फ़ शांति चलेगी!'); }
 }
 function updateFight(dt, real, now) {
   if (hit && (player.t >= 0.2 || !player.attack)) land();
@@ -603,10 +656,10 @@ function updateFight(dt, real, now) {
   shake *= Math.max(0, 1 - 6 * real);
   if (now > boomUntil) $('boom').textContent = '';
   if (now > cineUntil) { document.body.classList.remove('cine'); $('dlg').textContent = ''; }
-  if (!met && step === 1 && state === 'free' && e.distanceTo(player.root.position) < 7) {
+  if (!met && foeOn() && state === 'free' && e.distanceTo(player.root.position) < 7) {
     met = true; setRun(false);
-    const line = 'इस इलाके में सिर्फ़ कालिया का राज चलता है!';
-    cine(3000, 'कालिया: "' + line + '"');
+    const line = 'इस इलाके में सिर्फ़ ' + foeName + ' का राज चलता है!';
+    cine(3000, foeName + ': "' + line + '"');
     say(line, enemy);
   }
 }
@@ -810,6 +863,9 @@ for (const id of ['up', 'down']) $(id).addEventListener('pointerleave', () => li
 tap('jump', () => { if (!flying && state === 'free' && grounded) { vy = 4.5; grounded = false; } });
 tap('punch', () => attack('punch', 20));
 tap('kick', () => attack('kick', 30));
+tap('spin', () => attack('spin', 40));
+tap('block', () => { blocking = true; player.block = true; });
+for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('block').addEventListener(n, () => { blocking = false; player.block = false; });
 tap('zap', () => shock());
 function setRun(on) { running = on; $('sprint').classList.toggle('on', on); $('sprint').innerHTML = on ? '✋<br>रुको' : '🏃<br>दौड़ो'; }
 tap('sprint', () => { if (state === 'free') { setRun(!running); if (running) say2('दौड़ रहे हैं! जॉयस्टिक से दिशा बदलें।'); } });
@@ -840,11 +896,12 @@ $('music').onclick = () => { musicOn = !musicOn; $('music').textContent = musicO
 
 function attack(kind, damage) {
   if (flying || state !== 'free' || player.attack || performance.now() < cineUntil) return;
-  player.attack = kind; player.t = 0;
+  const set = { punch: ['punch', 'cross', 'upper'], kick: ['kick', 'round', 'sweep'], spin: ['spin'] }[kind];
+  player.attack = set[moveNo++ % set.length]; player.t = 0;
   phys?.punch(player.root.position, player.root.rotation.y, damage > 20 ? 130 : 80);
   setMood('angry', 1500);
   const d = enemy.root.position.clone().sub(player.root.position).setY(0);
-  if (step === 1 && enemy.hp && !rag && d.length() < 1.9) {
+  if (foeOn() && !rag && d.length() < 1.9) {
     player.root.rotation.y = Math.atan2(d.x, d.z);
     const big = ++combo % 3 === 0 || damage >= enemy.hp;
     hit = { damage, big };
@@ -941,7 +998,7 @@ function shock() {
   buzz();
 }
 function updateZap(now) {
-  const show = state === 'free' && !flying && step === 1 && !!enemy.hp &&
+  const show = state === 'free' && !flying && foeOn() &&
     (!!zap || enemy.root.position.distanceTo(player.root.position) < 6);
   rod.visible = show;
   zapLight.intensity = 0; sparks.visible = false;
@@ -1239,17 +1296,21 @@ function buttons() {
     const a = bike.rotation.y, g = bike.position;
     p.set(g.x + Math.cos(a), top(g.x + Math.cos(a), g.z - Math.sin(a)), g.z - Math.sin(a));
   }]];
+  if (state === 'heli') return heli.position.y - top(heli.position.x, heli.position.z) < 0.15 ? [['⬇️ हेलिकॉप्टर से उतरें', heliOut]] : [];
   if (state !== 'free') return [];
   const list = [];
   if (glide) return [];
   if (rescue === 'wait' && near(HX, HZ, 9)) list.push(['🤝 आदमी को उठाकर बचाओ', rescueMan]);
   if (rescue === 'carry') return list;
   if (flying || p.y - top(p.x, p.z) > 0.5) return list;
+  if (near(heli.position.x, heli.position.z, 3) && Math.abs(p.y - heli.position.y) < 1) list.push(['🚁 हेलिकॉप्टर उड़ाएँ', heliIn]);
+  if (p.y > TH - 1 && near(TX, TZ + 3, 2.5)) list.push(['🛗 लिफ्ट से नीचे', () => lift2(false)]);
+  if (p.y < 1 && near(TX, TZ + 5, 2.5)) list.push(['🛗 लिफ्ट से ऊपर', () => lift2(true)]);
   if (near(bike.position.x, bike.position.z, 2)) list.push(['🏍️ बाइक चलाएँ', () => { bike.v = 0; board('bike'); }]);
   for (const c of cars) if (near(c.g.position.x, c.g.position.z, 2.8)) list.push(['🚗 गाड़ी चलाएँ', () => { car = c; c.v = 0; cockpit = true; seat(true); board('car'); }]);
   for (const h of homes) if (near(h.x, h.z - 1, 2.2)) list.push(['💬 बात करें', () => chat(h)]);
   const foeAt = enemy.root.position;
-  if (step === 1 && enemy.hp && performance.now() > dhamakaAt && near(foeAt.x, foeAt.z, 4)) list.push(['💥 धमाका किक', dhamaka]);
+  if (foeOn() && performance.now() > dhamakaAt && near(foeAt.x, foeAt.z, 4)) list.push(['💥 धमाका किक', dhamaka]);
   if (near(0, -10, 2)) list.push(['🍔 बर्गर खाओ', () => { burger.visible = true; eat('burger', 0, -9.9, 0); }]);
   if (near(-8.6, -2, 2.2)) list.push(['☕ बैठकर चाय पियो', () => eat('chai', -8.4, -1.5, 0, true)]);
   if (near(-9, -11, 2.2)) list.push(['🥙 पानीपूरी खाओ', () => eat('puri', -9, -10.9, 0)]);
@@ -1285,6 +1346,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+let standY = 0, climbing = false, swimming = false;
 function blocked(x, z) {
   // અંદર ફસાયા હો તો બહાર નીકળવા દેવું
   const p = player.root.position;
@@ -1338,7 +1400,7 @@ const isWater = (x, z) => Math.abs(x) < 100 && z < -33.5 && z > -153.5 &&
 // उस जगह पैर कितनी ऊँचाई पर टिकें
 function top(x, z) {
   if (isWater(x, z)) return -1.35;
-  let h = 0;
+  let h = Math.abs(x - TX) < 4 && Math.abs(z - TZ) < 4 ? TH : 0;
   for (const o of solids) if (Math.abs(x - o[0]) < o[2] + 0.1 && Math.abs(z - o[1]) < o[3] + 0.1) h = Math.max(h, o[4] ?? 2.2);
   for (const w of walls) if (Math.abs(x - w.x) < 1.6 && Math.abs(z - w.z) < 1.6) h = Math.max(h, w.h);
   const c = cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL));
@@ -1481,7 +1543,11 @@ renderer.setAnimationLoop(() => {
       vx += (Math.sin(r) * want - vx) * grip;
       vz += (Math.cos(r) * want - vz) * grip;
       const nx = p.x + vx * dt, nz = p.z + vz * dt;
-      if (top(nx, nz) > p.y + 0.5) {          // सामने ऊँचाई: चढ़ो
+      if (grounded && pose !== 'climb' && !climbing) standY = p.y;
+      const ahead = top(nx, nz), tall = ahead > p.y + 0.5 && ahead - standY > 2.5;
+      climbing = !tall && ahead > p.y + 0.5;
+      if (tall) { vx = vz = 0; say2('दीवार बहुत ऊँची है! हेलिकॉप्टर या लिफ्ट लें 🚁', 1200); }
+      if (climbing) {          // सामने ऊँचाई: चढ़ो
         p.y += 4.5 * dt; vy = 0; grounded = true; pose = 'climb';
       } else {
         const wet = isWater(p.x, p.z) ? 0.55 : 1;
@@ -1495,11 +1561,25 @@ renderer.setAnimationLoop(() => {
       // ગુંડાને ધક્કો: ઝડપ પ્રમાણે
       const f = enemy.root.position, ex = f.x - p.x, ez = f.z - p.z, gap = Math.hypot(ex, ez);
       const push = gap > 0.01 ? (vx * ex + vz * ez) / gap : 0;
-      if (step === 1 && enemy.hp && !rag && gap < 0.9 && push > 2.5) {
+      if (foeOn() && !rag && gap < 0.9 && push > 2.5) {
         if (push > 4.3) { fall(enemy, V(ex / gap * 4, 1.5, ez / gap * 4), 1.8); enemy.attack = null; } kv.set(ex / gap * push * 0.7, 0, ez / gap * push * 0.7); vx *= 0.5; vz *= 0.5; }
       // ટાસ્ક વખતે ખાલી વાહન શરૂઆતની જગ્યાએ પાછું
       if (step === 2 && bus.position.x > 0 && Math.abs(p.x - bus.position.x) > 8) bus.position.x = 0;
       if (step === 3 && boat.position.z < -37 && p.z > -40) boat.position.z = -37;
+    } else if (state === 'heli') {
+      const g = heli.position, floor = Math.max(0, top(g.x, g.z));
+      g.y = THREE.MathUtils.clamp(g.y + lift * 6 * dt, floor, 60);
+      if (g.y > floor + 0.15 && power > 0.1) {
+        heli.rotation.y = turnTo(heli.rotation.y, Math.atan2(stick.x, stick.y) + camYaw, dt * 3);
+        const nx = g.x + Math.sin(heli.rotation.y) * 11 * power * dt, nz = g.z + Math.cos(heli.rotation.y) * 11 * power * dt;
+        if (top(nx, nz) <= g.y + 0.1) { g.x = nx; g.z = nz; }
+      }
+      rotor.rotation.y += 25 * dt;
+      p.copy(g); pose = 'sit';
+    } else if (state === 'lift') {
+      cabin.position.y = THREE.MathUtils.clamp(cabin.position.y + (ride2.up ? 4 : -4) * dt, 0, TH);
+      p.set(cabin.position.x, cabin.position.y + 0.1, cabin.position.z);
+      if (cabin.position.y === (ride2.up ? TH : 0)) { p.set(TX, ride2.up ? TH : 0, ride2.up ? TZ + 2.8 : TZ + 6.2); state = 'free'; }
     } else if (state === 'eat') {
       pose = meal.sit ? 'sit' : null;
     } else if (state === 'bus') {
@@ -1540,10 +1620,12 @@ renderer.setAnimationLoop(() => {
     boat.rotation.z = Math.sin(now / 800) * 0.035;
     boat.rotation.x = Math.sin(now / 950) * 0.02 - boatV * 0.01;
     if (state === 'boat') p.y = boat.position.y;
+    swimming = state === 'free' && !flying && !glide && isWater(p.x, p.z) && p.y < 0.2;
+    if (swimming) { p.y = -0.45 + Math.sin(now / 300) * 0.04; vy = 0; grounded = true; pose = 'swim'; }
     animate(player, dt, rescue === 'carry' && flying ? 0 : speed, rescue === 'carry' ? 'carry' : pose);
     player.root.rotation.z = state === 'bike' ? lean : 0;
     holdWheel();
-    player.root.rotation.x = flying && speed && rescue !== 'carry' ? 1.15 : 0;
+    player.root.rotation.x = swimming ? 1.35 : flying && speed && rescue !== 'carry' ? 1.15 : 0;
     cape.rotation.x = flying ? (speed ? 0.25 : 0.15) + Math.sin(now / 90) * 0.08 : speed * 0.3;
 
     // આગ અને બचायવ
@@ -1597,16 +1679,16 @@ renderer.setAnimationLoop(() => {
     // ગુંડો
     let foeSpeed = 0;
     enemy.root.visible = step >= 1;
-    if (enemy.hp && !rag && step === 1 && state === 'free' && now >= cineUntil && !hit && enemy.root.position.y === 0) {
+    if (foeOn() && !rag && state === 'free' && now >= cineUntil && !hit && enemy.root.position.y === 0) {
       const e = enemy.root.position;
       const d = p.clone().sub(e).setY(0), dist = d.length();
       enemy.root.rotation.y = Math.atan2(d.x, d.z);
       if (dist < 9 && dist > 1.1) { e.addScaledVector(d.normalize(), 1.3 * dt); foeSpeed = 1; }
       enemy.cool = (enemy.cool ?? 1) - dt;
       if (dist < 1.4 && p.y < 1 && enemy.cool <= 0) {
-        enemy.cool = 1.5; enemy.attack = 'punch'; enemy.t = 0;
-        player.hp -= 10;
-        if (player.hp <= 0) { player.hp = 100; enemy.hp = VHP; met = false; combo = 0; p.set(0, 0, -6); e.set(12, 0, -14); say2('आप हार गए। फिर कोशिश करें!'); }
+        enemy.cool = 1.5; enemy.attack = ['punch', 'kick', 'cross', 'round'][Math.floor(Math.random() * 4)]; enemy.t = 0;
+        player.hp -= blocking ? 2 : 10;
+        if (player.hp <= 0) { player.hp = 100; enemy.hp = foeMax; met = false; combo = 0; p.set(0, 0, -6); e.set(12, 0, -14); say2('आप हार गए। फिर कोशिश करें!'); }
       }
     }
     if (!rag) { animate(enemy, dt, foeSpeed, null); enemy.root.rotation.x = 0; }
@@ -1664,7 +1746,7 @@ renderer.setAnimationLoop(() => {
     if (state === 'eat') hint = menu[meal.kind].gu + ': ' + (meal.bite + 1) + ' / ' + menu[meal.kind].bites;
     if (state === 'free' && rescue !== 'done') hint += (hint ? ' | ' : '') + (rescue === 'carry' ? '🤝 आग से दूर उतारें' : '🔥 आदमी फँसा है: ' + way(HX, HZ, p));
     const ui = [t.text, now < noteUntil ? note : hint, '❤️ ' + Math.ceil(player.hp),
-                step === 1 ? '😈 ' + enemy.hp : ''];
+                foeOn() ? '😈 ' + foeName + ' ' + enemy.hp : ''];
     if (ui.join('|') !== last) {
       last = ui.join('|');
       [$('task').textContent, $('msg').textContent, $('hp').textContent, $('ehp').textContent] = ui;
