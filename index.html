@@ -110,6 +110,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import PHOTOS from './photos.js';
 
 const $ = id => document.getElementById(id);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -829,7 +830,6 @@ new GLTFLoader().load('character.glb', gltf => {
   setupOutfit(model, waist, 0.13);
   victim = makeActor(person);
   victim.root.position.set(HX, 4.85, HZ + 0.8);
-  setupPeople(model, person, foe);
   for (const h of homes) {
     h.who = makeActor(clone(person));
     h.who.root.position.set(h.x, 0, h.z - 1);
@@ -1503,106 +1503,86 @@ const arena = new THREE.Group(); arena.visible = false; scene.add(arena);
   }
 }
 const LEVELS = [
-  { title: 'SAVE THE SHOPKEEPER!', hi: 'गुंडे से दुकानदार को बचाओ', who: { color: 0x2a9d8f }, foes: ['thug'], sky: 0x87b5e0 },
-  { title: 'SAVE THE BOY!', hi: 'ज़हरीले साँप से बच्चे को बचाओ', who: { color: 0xffca3a, scale: 0.65 }, foes: ['snake'], sky: 0x9fd0a8 },
-  { title: 'SAVE THE FARMER!', hi: 'बाघ से किसान को बचाओ', who: { color: 0xf1f1e6, turban: true }, foes: ['tiger'], sky: 0xf0b27a },
-  { title: 'SAVE THE GRANDFATHER!', hi: 'दो गुंडों से दादाजी को बचाओ', who: { color: 0xb08d57, scale: 0.93, old: true }, foes: ['thug', 'thug'], sky: 0x8e7cc3 },
-  { title: 'SAVE THE DOCTOR!', hi: 'शेर से डॉक्टर को बचाओ', who: { color: 0xffffff, bag: true }, foes: ['lion'], sky: 0xd9766a },
-  { title: 'SAVE THE VILLAGE HEAD!', hi: 'बॉस कालिया और उसके बाघ से सरपंच को बचाओ', who: { color: 0xff7a00, turban: true }, foes: ['boss', 'tiger'], sky: 0x1b2340 }
+  { title: 'SAVE THE SHOPKEEPER!', hi: 'गुंडे से दुकानदार को बचाओ', who: { photo: 'shop', tall: 1.78 }, foes: ['thug'], sky: 0x87b5e0 },
+  { title: 'SAVE THE BOY!', hi: 'ज़हरीले साँप से बच्चे को बचाओ', who: { photo: 'boy', tall: 1.3 }, foes: ['snake'], sky: 0x9fd0a8 },
+  { title: 'SAVE THE FARMER!', hi: 'बाघ से किसान को बचाओ', who: { photo: 'farmer', tall: 1.92 }, foes: ['tiger'], sky: 0xf0b27a },
+  { title: 'SAVE THE GRANDFATHER!', hi: 'दो गुंडों से दादाजी को बचाओ', who: { photo: 'grandpa', tall: 1.74 }, foes: ['thug', 'thug'], sky: 0x8e7cc3 },
+  { title: 'SAVE THE DOCTOR!', hi: 'शेर से डॉक्टर को बचाओ', who: { photo: 'doctor', tall: 1.82 }, foes: ['lion'], sky: 0xd9766a },
+  { title: 'SAVE THE VILLAGE HEAD!', hi: 'बॉस कालिया और उसके बाघ से सरपंच को बचाओ', who: { photo: 'head', tall: 1.92 }, foes: ['boss', 'tiger'], sky: 0x1b2340 }
 ];
 const KINDS = {
-  thug:  { name: 'गुंडा',  hp: 100, speed: 1.5, range: 1.3, dmg: 10, wait: 1.7, reach: 1.9, high: 2.3 },
-  boss:  { name: 'कालिया', hp: 240, speed: 1.6, range: 1.4, dmg: 14, wait: 1.6, reach: 2.0, high: 2.5 },
-  snake: { name: 'साँप',   hp: 90,  speed: 1.3, range: 1.5, dmg: 12, wait: 1.9, reach: 2.2, high: 1.7 },
-  tiger: { name: 'बाघ',    hp: 160, speed: 2.1, range: 1.7, dmg: 13, wait: 2.0, reach: 2.5, high: 1.9 },
-  lion:  { name: 'शेर',    hp: 210, speed: 1.9, range: 1.7, dmg: 16, wait: 2.0, reach: 2.5, high: 2.1 }
+  thug:  { name: 'गुंडा',  hp: 100, speed: 1.5, range: 1.3, dmg: 10, wait: 1.7, reach: 1.9, high: 2.15 },
+  boss:  { name: 'कालिया', hp: 240, speed: 1.6, range: 1.4, dmg: 14, wait: 1.6, reach: 2.0, high: 2.4 },
+  snake: { name: 'साँप',   hp: 90,  speed: 1.3, range: 1.5, dmg: 12, wait: 1.9, reach: 2.2, high: 1.65 },
+  tiger: { name: 'बाघ',    hp: 160, speed: 2.1, range: 1.7, dmg: 13, wait: 2.0, reach: 2.5, high: 1.6 },
+  lion:  { name: 'शेर',    hp: 210, speed: 1.9, range: 1.7, dmg: 16, wait: 2.0, reach: 2.5, high: 1.85 }
 };
 
-// ---- जंगली जानवर ----
-function stripes() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#f08a1d'; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#1a0f05';
-  for (let y = 12; y < 256; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y + 8); g.lineTo(0, y + 14); g.fill(); g.beginPath(); g.moveTo(256, y + 16); g.lineTo(60, y + 22); g.lineTo(256, y + 28); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function makeCat(lion) {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); scene.add(root);
-  const col = lion ? 0xc9973f : 0xf08a1d, map = lion ? null : stripes();
-  const skin = m => { if (map) { m.material.map = map; m.material.color.set(0xffffff); } return m; };
-  const trunk = skin(mesh(new THREE.CapsuleGeometry(0.33, 0.8, 6, 16), col, 0, 0.75, -0.05, body));
-  trunk.rotation.x = Math.PI / 2;
-  const head = new THREE.Group(); head.position.set(0, 1.0, 0.78); body.add(head);
-  skin(ball(0.27, col, 0, 0, 0, head));
-  ball(0.14, 0xf6e7c8, 0, -0.09, 0.2, head);
-  ball(0.045, 0x2a1205, 0, -0.04, 0.34, head);
-  for (const s of [-1, 1]) {
-    ball(0.045, 0xffee33, s * 0.11, 0.07, 0.23, head).material.emissive.set(0x665500);
-    ball(0.018, 0x000000, s * 0.11, 0.07, 0.272, head);
-    ball(0.08, col, s * 0.18, 0.23, 0, head);
-    mesh(new THREE.ConeGeometry(0.02, 0.08, 6), 0xffffff, s * 0.06, -0.17, 0.27, head).rotation.x = Math.PI;
+// ---- असली फ़ोटो वाले पात्र ----
+// kind: कौन-सी चाल, tall: ऊँचाई (मीटर)
+const loader = new THREE.TextureLoader(), textures = {};
+for (const [k, url] of Object.entries(PHOTOS)) { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; textures[k] = t; }
+const LOOKS = { thug: ['thug', 1.88, 'man'], boss: ['boss', 2.08, 'man'], tiger: ['tiger', 1.35, 'cat'], lion: ['lion', 1.65, 'cat'], snake: ['snake', 1.45, 'snake'] };
+function makePhoto(name, tall, kind) {
+  const tex = textures[name], wide = tall * (tex.image ? tex.image.width / tex.image.height : { tiger: 1.81, lion: 1.43, snake: 1.2 }[name] ?? 0.42);
+  const geo = new THREE.PlaneGeometry(wide, tall, 16, 24).translate(0, tall / 2, 0);
+  const base = geo.attributes.position.array.slice();
+  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const pic = new THREE.Mesh(geo, mat); pic.castShadow = true; pic.frustumCulled = false;
+  const face = new THREE.Group(), lunge = new THREE.Group(), root = new THREE.Group();
+  face.rotation.order = 'YXZ'; face.add(pic); lunge.add(face); root.add(lunge); scene.add(root);
+  let flip = 1;
+  // चलना: पैर बारी-बारी उठें; साँप लहराए
+  function walk(t, moving, scared) {
+    const a = geo.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      let x = base[i * 3], y = base[i * 3 + 1];
+      const u = x / wide, v = y / tall;
+      if (kind === 'snake') x += Math.sin(t * (moving ? 9 : 3) + v * 5) * 0.09 * v;
+      else if (moving && v < 0.45) {
+        const side = kind === 'cat' ? (Math.floor((u + 0.5) * 4) % 2 ? 1 : -1) : (u < 0 ? -1 : 1);
+        const s = Math.sin(t * 9) * side, low = 1 - v / 0.45;
+        y += Math.max(0, s) * 0.11 * low * (kind === 'cat' ? 0.8 : 1);
+        x += Math.cos(t * 9) * side * 0.07 * low;
+      }
+      if (scared) x += Math.sin(t * 38) * 0.018 * v;
+      a.setXY(i, x, y);
+    }
+    a.needsUpdate = true;
   }
-  if (lion) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ball(0.17, i % 2 ? 0x7a3f12 : 0x93511c, Math.sin(a) * 0.3, Math.cos(a) * 0.3, -0.09, head); }
-  const legs = [[-0.23, 0.38], [0.23, 0.38], [-0.23, -0.48], [0.23, -0.48]].map(([x, z]) => {
-    const l = new THREE.Group(); l.position.set(x, 0.68, z); body.add(l);
-    skin(mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.62, 10), col, 0, -0.31, 0, l));
-    ball(0.11, col, 0, -0.62, 0.05, l);
-    return l;
-  });
-  const tail = new THREE.Group(); tail.position.set(0, 0.85, -0.75); body.add(tail);
-  skin(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8), col, 0, 0.18, -0.3, tail)).rotation.x = -1;
-  ball(0.09, lion ? 0x5a2e0c : 0x1a0f05, 0, 0.4, -0.64, tail);
-  root.scale.setScalar(lion ? 1.2 : 1.1);
-  return { root, anim(f, t, moving, k) {
-    legs.forEach((l, i) => l.rotation.x = k ? (i < 2 ? -1.3 * k : 0.7 * k) : moving ? Math.sin(t * 9 + (i === 1 || i === 2 ? Math.PI : 0)) * 0.6 : 0);
-    body.position.y = k * 0.45; body.position.z = k * 0.5; body.rotation.x = -k * 0.35;
-    tail.rotation.y = Math.sin(t * 4) * 0.4;
-  } };
-}
-function makeSnake() {
-  const root = new THREE.Group(); scene.add(root);
-  const parts = Array.from({ length: 22 }, (_, i) => ball(0.17 - i * 0.0055, i % 3 ? 0x2f5d1e : 0xd8c34a, 0, 0, 0, root));
-  const head = new THREE.Group(); root.add(head);
-  ball(0.17, 0x2f5d1e, 0, 0, 0.04, head).scale.set(1, 0.65, 1.35);
-  const hood = ball(0.3, 0x3d6b24, 0, -0.17, -0.08, head); hood.scale.set(1.15, 1.15, 0.28);
-  for (const s of [-1, 1]) ball(0.04, 0xff2200, s * 0.09, 0.07, 0.2, head).material.emissive.set(0xaa1100);
-  const tongue = box(0.025, 0.012, 0.28, 0xff1133, 0, -0.04, 0.36, head);
-  root.scale.setScalar(1.25);
-  return { root, anim(f, t, moving, k) {
-    parts.forEach((s, i) => {
-      const up = Math.max(0, 1 - i / 8);          // आगे का हिस्सा उठा हुआ (फन)
-      s.position.set(Math.sin(i * 0.65 - t * (moving ? 8 : 2.5)) * 0.24 * (1 - up), 0.14 + up * up * 0.85 * (1 - 0.45 * k), -i * 0.13 * (1 - up * 0.5) + k * up * 0.75);
-    });
-    head.position.copy(parts[0].position).add(V(0, 0.09, 0.05));
-    tongue.visible = Math.sin(t * 11) > 0;
-  } };
+  return { root, pic, tall,
+    anim(f, t, moving, k) {
+      walk(t, moving, false);
+      lunge.position.set(0, k * (kind === 'man' ? 0.08 : 0.4), k * 0.55);
+      pic.position.y = moving ? Math.abs(Math.sin(t * 9)) * 0.05 : Math.sin(t * 2.4) * 0.012;
+      pic.rotation.z = -k * 0.16 * flip;
+      mat.color.set(f.flash > 0 && f.hp ? 0xff8877 : f.hp ? f.tint : 0x888888);
+    },
+    stand(t, scared, happy) {
+      walk(t, false, scared);
+      pic.scale.y = scared ? 0.95 : 1 + Math.sin(t * 2.4) * 0.006;
+      pic.position.y = happy ? Math.abs(Math.sin(t * 6)) * 0.22 : 0;
+    },
+    // कैमरे की तरफ़ घूमे; जानवर जिधर देख रहा हो उधर मुँह करे
+    look(fall, toward) {
+      const q = root.position, c = camera.position;
+      const yaw = Math.atan2(c.x - q.x, c.z - q.z);
+      face.rotation.set(-THREE.MathUtils.clamp(Math.atan2(c.y - q.y - 1, Math.hypot(c.x - q.x, c.z - q.z)), 0, 1) * 0.6, yaw - root.rotation.y, fall);
+      if (kind === 'cat' && toward) {
+        const side = (toward.x - q.x) * Math.cos(yaw) - (toward.z - q.z) * Math.sin(yaw);
+        if (Math.abs(side) > 0.4) flip = side > 0 ? -1 : 1;     // फ़ोटो में जानवर बाईं ओर देखता है
+      }
+      pic.scale.x = flip;
+    },
+    remove() { scene.remove(root); geo.dispose(); mat.dispose(); }
+  };
 }
 
 // ---- लेवल ----
-let mission = null, people = null, thugs = [], level = 0;
+let mission = null, people = null, level = 0;
 try { level = +localStorage.getItem('kj-level') || 0; } catch {}
 const tags = $('tags');
 function tag(cls) { const d = document.createElement('div'); d.className = 'tag ' + cls; d.innerHTML = '<b></b><i><u></u></i>'; tags.append(d); return d; }
-function setupPeople(model, person, foe) {
-  const paintIt = (m, color) => m.traverse(o => { if (o.isMesh && (o.name.toLowerCase().includes('outfit') || o.parent?.name === 'outfit')) { o.material = o.material.clone(); o.material.color.set(color); } });
-  people = makeActor(clone(person));
-  // पगड़ी, सफ़ेद बाल, लाठी, बैग
-  people.root.updateMatrixWorld(true);
-  const head = people.root.getObjectByName('Head'), e = people.root.getObjectByName('LeftEye').getWorldPosition(V(0, 0, 0));
-  const extra = people.extra = { turban: new THREE.Group(), old: new THREE.Group(), bag: new THREE.Group() };
-  for (const g of [extra.turban, extra.old]) { scene.add(g); g.position.set(0, e.y + 0.09, e.z - 0.09); }
-  mesh(new THREE.SphereGeometry(0.125, 16, 10, 0, 7, 0, 1.7), 0xd62828, 0, 0, 0, extra.turban).scale.y = 0.85;
-  mesh(new THREE.TorusGeometry(0.115, 0.03, 8, 24), 0xffca3a, 0, 0.01, 0, extra.turban).rotation.x = Math.PI / 2;
-  mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, 7, 0, 1.5), 0xeeeeee, 0, 0, -0.01, extra.old);
-  ball(0.05, 0xeeeeee, 0, -0.17, 0.11, extra.old);
-  head.attach(extra.turban); head.attach(extra.old);
-  people.root.add(extra.bag);
-  box(0.3, 0.22, 0.14, 0x7a1f1f, 0.34, 0.75, 0.05, extra.bag); box(0.1, 0.03, 0.015, 0xffffff, 0.34, 0.75, 0.125, extra.bag); box(0.03, 0.1, 0.015, 0xffffff, 0.34, 0.75, 0.125, extra.bag);
-  people.paint = c => paintIt(people.root, c);
-  thugs = [0x3a1010, 0x0b2a5b].map(c => { const m = clone(foe); paintIt(m, c); const a = makeActor(m); villainLook(a); a.paint = col => paintIt(a.root, col); return a; });
-  for (const a of [people, ...thugs]) a.root.visible = false;
-}
 function unrag() {
   if (!rag) return;
   rag.bone[0].position.copy(rag.keep.pos); rag.bone[0].quaternion.copy(rag.keep.quat); rag = null;
@@ -1610,8 +1590,8 @@ function unrag() {
 function clearLevel() {
   if (!mission) return;
   unrag();
-  for (const f of mission.foes) { f.tag.remove(); if (f.actor) f.actor.root.visible = false; else { scene.remove(f.root); } }
-  mission.tag.remove(); people.root.visible = false;
+  for (const f of mission.foes) { f.tag.remove(); f.body.remove(); }
+  mission.tag.remove(); people.remove(); people = null;
   mission = null; focus = null; stopZapFx();
 }
 function startLevel(n) {
@@ -1625,22 +1605,16 @@ function startLevel(n) {
   $('fly').classList.remove('on'); $('alt').style.display = 'none'; $('help').style.display = 'none'; $('result').style.display = 'none';
   setRun(false); player.hp = 100; player.attack = null; cineUntil = slowUntil = 0; hit = null;
   player.root.position.set(AX - 5, 0, AZ - 3); player.root.rotation.y = 1.2;
-  camYaw = Math.atan2(-5, -3); camPitch = 0.75; camDist = 10;
+  camYaw = Math.atan2(-5, -3); camPitch = 0.42; camDist = 8.5;
   const w = L.who;
-  people.paint(w.color); people.root.scale.setScalar(w.scale ?? 1); people.root.rotation.set(0, 0, 0);
-  people.root.position.set(AX, 0, AZ); people.root.visible = true;
-  for (const k of ['turban', 'old', 'bag']) people.extra[k].visible = !!w[k];
-  let t = 0;
+  people = makePhoto(w.photo, w.tall, 'man');
+  people.root.position.set(AX, 0, AZ);
   const foes = L.foes.map((kind, i) => {
-    const K = KINDS[kind], human = kind === 'thug' || kind === 'boss';
-    const actor = human ? thugs[t++] : null;
-    const body = actor ? null : kind === 'snake' ? makeSnake() : makeCat(kind === 'lion');
-    const root = actor ? actor.root : body.root;
+    const K = KINDS[kind], body = makePhoto(...LOOKS[kind]), root = body.root;
     const a = 1.0 + i * 2.4;
-    root.position.set(AX + Math.sin(a) * 12, 0, AZ + Math.cos(a) * 12); root.visible = true; root.rotation.set(0, a + Math.PI, 0);
-    if (actor) { actor.paint(kind === 'boss' ? 0x050505 : i ? 0x0b2a5b : 0x3a1010); actor.attack = null; actor.hp = 1; }
+    root.position.set(AX + Math.sin(a) * 12, 0, AZ + Math.cos(a) * 12); root.rotation.y = a + Math.PI;
     const hp = Math.round(K.hp * hard);
-    return { kind, K, actor, body, root, hp, max: hp, cool: 1, wind: 0, stun: 0, aggro: 0, dead: 0, push: V(0, 0, 0), tag: tag('bad') };
+    return { kind, K, body, root, tint: i && kind === 'thug' ? 0x9db4ff : 0xffffff, hp, max: hp, cool: 1, wind: 0, stun: 0, flash: 0, aggro: 0, dead: 0, push: V(0, 0, 0), tag: tag('bad') };
   });
   mission = { L, n, foes, hp: 100, over: 0, tag: tag('good') };
   arena.visible = true; document.body.classList.add('mission'); $('map').classList.remove('big');
@@ -1660,7 +1634,7 @@ function finish(won, why) {
   const stars = m.hp > 70 ? 3 : m.hp > 35 ? 2 : 1;
   if (won) {
     setMood('happy');
-    focus = { a: people, until: performance.now() + say('धन्यवाद! आपने मेरी जान बचा ली।', people) + 400 };
+    say('धन्यवाद! आपने मेरी जान बचा ली।', people);
     try { localStorage.setItem('kj-level', m.n + 1); } catch {}
   }
   setTimeout(() => {
@@ -1673,7 +1647,7 @@ function finish(won, why) {
 }
 function damageFoe(f, dmg, force, big) {
   const d = f.root.position.clone().sub(player.root.position).setY(0).normalize();
-  f.hp = Math.max(0, f.hp - dmg); f.aggro = 4; f.stun = Math.max(f.stun, big ? 1 : 0.35); f.wind = 0;
+  f.hp = Math.max(0, f.hp - dmg); f.flash = 0.18; f.aggro = 4; f.stun = Math.max(f.stun, big ? 1 : 0.35); f.wind = 0;
   f.push.copy(d).multiplyScalar(force);
   shake = big ? 0.2 : 0.07; thump(big);
   $('boom').textContent = !f.hp ? 'खेल खत्म!' : big ? 'धड़ाम!' : 'ढिशूम!';
@@ -1682,7 +1656,6 @@ function damageFoe(f, dmg, force, big) {
     const s = box(0.08, 0.08, 0.08, i % 2 ? 0xffc400 : 0xffffff, f.root.position.x, 1, f.root.position.z);
     bits.push({ m: s, v: V(Math.random() * 6 - 3, Math.random() * 4, Math.random() * 6 - 3), life: 0.8 });
   }
-  if (f.actor && !rag && (big || !f.hp)) { f.actor.attack = null; f.actor.hp = f.hp; fall(f.actor, d.multiplyScalar(5).setY(3), 1.4); f.push.set(0, 0, 0); f.stun = 1.8; }
   if (!f.hp) f.dead = 0.001;
   if (mission.foes.every(o => !o.hp)) finish(true);
 }
@@ -1728,11 +1701,11 @@ function updateMission(dt, now) {
   if (player.attack === 'zap' && now > zapFx) player.attack = null;
   let close = null, gap = 99;
   for (const f of m.foes) {
-    const e = f.root.position, ragged = rag && rag.a === f.actor;
+    const e = f.root.position;
     if (f.hp && e.distanceTo(v) < gap) { gap = e.distanceTo(v); close = f; }
     let speed = 0, k = 0;
-    f.stun -= dt; f.aggro -= dt;
-    if (f.hp && !m.over && f.stun <= 0 && !ragged) {
+    f.stun -= dt; f.aggro -= dt; f.flash -= dt;
+    if (f.hp && !m.over && f.stun <= 0) {
       const hero = f.aggro > 0 && !flying;
       const goal = hero ? p : v, d = goal.clone().sub(e).setY(0), dist = d.length();
       f.root.rotation.y = turnTo(f.root.rotation.y, Math.atan2(d.x, d.z), dt * 8);
@@ -1745,32 +1718,23 @@ function updateMission(dt, now) {
       } else if (dist > f.K.range) { e.addScaledVector(d.normalize(), f.K.speed * dt); speed = 1; }
       else if ((f.cool -= dt) <= 0) {
         f.cool = f.K.wait; f.wind = 0.55; f.struck = false;
-        if (f.actor) { f.actor.attack = ['punch', 'kick', 'cross'][Math.floor(Math.random() * 3)]; f.actor.t = 0; }
       }
     }
-    if (!ragged) { e.addScaledVector(f.push, dt); }
+    e.addScaledVector(f.push, dt);
     f.push.multiplyScalar(Math.max(0, 1 - 4 * dt)); inside(e);
-    if (f.actor) {
-      if (!ragged) {
-        animate(f.actor, dt, speed, null);
-        f.actor.root.rotation.x = f.hp ? 0 : -1.5; if (!f.hp) e.y = 0.15;
-      }
-      updateFace(f.actor, dt, 'angry');
-    } else {
-      f.body.anim(f, t, speed, f.hp ? k : 0);
-      if (f.dead) { f.dead = Math.min(1, f.dead + dt * 2); f.root.rotation.z = f.dead * 1.45; e.y = f.dead * 0.3; }
-    }
+    f.body.anim(f, t, speed, f.hp ? k : 0);
+    if (f.dead) f.dead = Math.min(1, f.dead + dt * 2);
+    f.body.look(f.dead * 1.45, f.aggro > 0 ? p : v);
   }
   // पीड़ित: डरकर पीछे हटे
-  let pose = m.over && m.won ? 'wave' : null;
+  let scared = false;
   if (close && !m.over) {
     const d = close.root.position.clone().sub(v).setY(0);
-    people.root.rotation.y = Math.atan2(d.x, d.z);
-    if (gap < 6) pose = 'scared';
+    scared = gap < 6;
     if (gap < 4 && gap > 1.5) { v.addScaledVector(d.normalize(), -0.45 * dt); inside(v, AR - 4); }
   }
-  animate(people, dt, 0, pose);
-  updateFace(people, dt, m.over && m.won ? 'happy' : null);
+  people.stand(t, scared, m.over && m.won);
+  people.look(0);
   if (!m.over) { if (m.hp <= 0) finish(false, 'पीड़ित घायल हो गया। विलेन को जल्दी रोको!'); else if (player.hp <= 0) finish(false, 'हीरो थक गया। 🛡️ बचाव का इस्तेमाल करो!'); }
   if (zapFx > now && zapFoe) {
     player.root.updateMatrixWorld(true);
@@ -1793,7 +1757,7 @@ function labels() {
     el.style.top = THREE.MathUtils.clamp((1 - q.y) / 2 * innerHeight, 120, innerHeight - 320) + 'px';
     el.querySelector('b').textContent = text; el.querySelector('u').style.width = Math.max(0, pct) + '%';
   };
-  place(m.tag, people.root.position.clone().add(V(0, 2.15 * people.root.scale.y, 0)), m.over && m.won ? '✅ SAVED!' : '🆘 ' + m.L.title, m.hp);
+  place(m.tag, people.root.position.clone().add(V(0, people.tall + 0.2, 0)), m.over && m.won ? '✅ SAVED!' : '🆘 ' + m.L.title, m.hp);
   for (const f of m.foes) {
     if (!f.hp) { f.tag.style.display = 'none'; continue; }
     place(f.tag, f.root.position.clone().add(V(0, f.K.high, 0)), (f.wind > 0 ? '❗ ' : '') + f.K.name, f.hp / f.max * 100);
