@@ -19,7 +19,7 @@
   #act{grid-template-columns:62px 62px!important}
   #zap{grid-column:2;background:#7df9ff;box-shadow:0 0 14px #00e5ff}
   #act button{width:62px;height:62px;border-radius:50%}
-  #ctx{position:fixed;left:10px;right:76px;bottom:244px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  #ctx{position:fixed;left:10px;right:150px;bottom:244px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
   #ctx button{padding:12px 16px;border-radius:24px;background:#ffd54a;font-weight:bold}
   #sprint.on{background:#ffd54a}
   #help{position:fixed;inset:0;background:#000d;color:#fff;padding:22px;overflow:auto;line-height:1.7;z-index:5;touch-action:pan-y}
@@ -41,6 +41,22 @@
   #panoMsg{width:100%;text-align:center;color:#fff;text-shadow:0 1px 3px #000}
   body.pano #pano{display:flex}
   body.pano :is(#hud,#pad,#act,#ctx,#face,#map,#alt,#panoBtn,#dlg,#boom){display:none!important}
+  #saveBtn{position:fixed;right:120px;top:110px;width:46px;height:46px;border-radius:50%;font-size:20px;background:#ff4d4d}
+  #tags{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+  .tag{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;font:bold 13px sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+  .tag i{display:block;width:90px;height:7px;margin:3px auto 0;background:#0008;border-radius:4px;overflow:hidden}
+  .tag u{display:block;height:100%;background:#e53935}
+  .tag.good{color:#ffe04a;font-size:15px}
+  .tag.good u{background:#43d15a}
+  #banner{position:fixed;left:8px;right:8px;top:36%;text-align:center;color:#ffe04a;font:900 30px sans-serif;text-shadow:0 3px 8px #000;pointer-events:none;z-index:4;opacity:0}
+  #banner small{display:block;font-size:17px;color:#fff;margin:6px}
+  #banner.show{animation:ban 3s forwards}
+  @keyframes ban{0%{opacity:0;transform:scale(1.6)}12%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
+  #result{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#000b;color:#fff;z-index:6;text-align:center;padding:24px}
+  #result b{font-size:38px;color:#ffe04a}
+  #result button{width:240px;padding:14px;border-radius:24px;font-weight:bold}
+  body.pano :is(#saveBtn,#tags,#banner){display:none!important}
+  body.mission :is(#map,#panoBtn,#saveBtn,#happy,#angry,#talk,#q,#music){display:none!important}
 </style>
 <script type="importmap">
 {"imports":{
@@ -58,6 +74,9 @@
 </div>
 <div id="face"><button id="happy">😊</button><button id="angry">😠</button><button id="talk">🗣️</button><button id="q">❓</button><button id="fly">🦸</button><button id="suit">🔥</button><button id="music">🎵</button></div>
 <button id="panoBtn">🌄</button>
+<button id="saveBtn">🆘</button>
+<div id="tags"></div><div id="banner"></div>
+<div id="result"><b id="rTitle"></b><div id="rText"></div><button id="rGo"></button><button id="rExit">🏙️ खुली दुनिया</button></div>
 <div id="pano"><div id="panoMsg"></div></div>
 <canvas id="map" width="260" height="260"></canvas>
 <div id="alt"><button id="up">⬆️</button><button id="down">⬇️</button></div>
@@ -76,7 +95,9 @@
   🚌 बस / 🚤 नाव: बैठो → ▶️ चालू करो → पहुँचने पर उतरो<br>
   👕 कपड़ों की दुकान, ☕ चाय की टपरी, 🥙 पानीपूरी का ठेला<br>
   🟨 गुलाबी खंभा अगला टास्क दिखाता है
-  <button id="go">खेल शुरू करें</button>
+  <br>🆘 <b>Save मिशन:</b> गुंडे, साँप, बाघ और शेर से लोगों को बचाओ
+  <button id="goSave" style="background:#ff4d4d;color:#fff">🆘 Save मिशन खेलें</button>
+  <button id="go">खुली दुनिया में घूमें</button>
 </div>
 <div id="pad"><div id="knob"></div></div>
 <div id="act">
@@ -129,7 +150,7 @@ for (let x = -4; x < 46; x += 4) box(2, 0.02, 0.2, 0xffffff, x, 0.06, -24);
 const walls = [];
 for (let i = 0; i < 70; i++) {
   const x = Math.random() * 140 - 70, z = Math.random() * 90 - 25;
-  if (Math.hypot(x + 22, z + 8) < 10 || Math.hypot(x + 10, z + 2) < 4 || (x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
+  if (Math.hypot(x + 22, z + 8) < 10 || Math.hypot(x + 10, z + 2) < 4 || Math.hypot(x, z - 40) < 21 || (x > -14 && x < 55 && z < 8) || Math.hypot(x, z) < 9) continue;
   const h = 3 + Math.random() * 7;
   box(3, h, 3, new THREE.Color().setHSL(Math.random(), 0.3, 0.6), x, h / 2, z);
   walls.push({ x, z, h });
@@ -374,6 +395,7 @@ function animate(a, dt, speed, pose) {
   if (pose === 'carry') { both('Arm', -0.9); both('ForeArm', -1.1); }
   if (pose === 'held') { both('UpLeg', -0.6); both('Leg', 0.9); both('Arm', -0.2); }
   if (pose === 'swim') { const t = performance.now() / (speed ? 180 : 420); ang.LeftArm = -1.6 + Math.sin(t) * 1.5; ang.RightArm = -1.6 - Math.sin(t) * 1.5; ang.LeftForeArm = ang.RightForeArm = -0.25; ang.LeftUpLeg = Math.sin(t * 2) * 0.4; ang.RightUpLeg = -ang.LeftUpLeg; both('Leg', 0.25); ang.Spine1 = -0.15; }
+  if (pose === 'scared') { const w = Math.sin(performance.now() / 70) * 0.12; both('Arm', -1.5 + w); both('ForeArm', -1.7); both('Leg', 0.35); both('UpLeg', -0.2); ang.Spine1 = -0.2; }
   if (pose === 'jump') { both('UpLeg', -0.7); both('Leg', 1.1); both('Arm', -0.9); }
   if (pose === 'sit') { both('UpLeg', -1.5); both('Leg', 1.5); both('Arm', -0.35); both('ForeArm', -0.8); }
   if (pose === 'ride') { both('UpLeg', -1.3); both('Leg', 1.55); both('Arm', -1.15); both('ForeArm', -0.35); ang.Spine1 = 0.75; }
@@ -604,10 +626,10 @@ function cine(ms, line) {
   document.body.classList.add('cine');
 }
 let foeName = 'कालिया', foeMax = VHP, wave = 0, blocking = false, moveNo = 0;
-const foeOn = () => enemy.hp > 0 && (step === 1 || wave > 0);
+const foeOn = () => !mission && enemy.hp > 0 && (step === 1 || wave > 0);
 function newFoe() {
   const p = player.root.position;
-  if (rag || state !== 'free' || flying || p.y > 1) return setTimeout(newFoe, 3000);
+  if (mission || rag || state !== 'free' || flying || p.y > 1) return setTimeout(newFoe, 3000);
   let spot;
   for (let i = 0; i < 16 && !spot; i++) { const a = i * 0.8, x = p.x + Math.sin(a) * 8, z = p.z + Math.cos(a) * 8; if (!blocked(x, z) && !isWater(x, z)) spot = [x, z]; }
   if (!spot) return setTimeout(newFoe, 3000);
@@ -807,6 +829,7 @@ new GLTFLoader().load('character.glb', gltf => {
   setupOutfit(model, waist, 0.13);
   victim = makeActor(person);
   victim.root.position.set(HX, 4.85, HZ + 0.8);
+  setupPeople(model, person, foe);
   for (const h of homes) {
     h.who = makeActor(clone(person));
     h.who.root.position.set(h.x, 0, h.z - 1);
@@ -900,6 +923,7 @@ function attack(kind, damage) {
   player.attack = set[moveNo++ % set.length]; player.t = 0;
   phys?.punch(player.root.position, player.root.rotation.y, damage > 20 ? 130 : 80);
   setMood('angry', 1500);
+  if (mission) return missionAttack(damage);
   const d = enemy.root.position.clone().sub(player.root.position).setY(0);
   if (foeOn() && !rag && d.length() < 1.9) {
     player.root.rotation.y = Math.atan2(d.x, d.z);
@@ -980,6 +1004,7 @@ function buzz() {
 }
 function shock() {
   const now = performance.now();
+  if (mission) return missionZap();
   if (flying || state !== 'free' || player.attack || zap || now < cineUntil) return;
   if (step !== 1 || !enemy.hp) return say2('⚡ अभी सामने कोई दुश्मन नहीं है।');
   if (now < zapReady) return say2('⚡ बैटरी चार्ज हो रही है...');
@@ -1269,6 +1294,12 @@ function rescueMan() {
 function buttons() {
   const p = player.root.position;
   const near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
+  if (mission) {
+    if (mission.over) return [];
+    const list = [['✖️ मिशन छोड़ें', exitMission]];
+    if (performance.now() > dhamakaAt && !flying) list.push(['💥 धमाका किक', megaKick]);
+    return list;
+  }
   if (state === 'bus' || state === 'boat') {
     const stopped = state === 'bus' ? bus.position.x === 0 || bus.position.x === 40
                                     : boat.position.z === -37 || boat.position.z === -72;
@@ -1458,6 +1489,320 @@ let phys = null, vx = 0, vz = 0, grounded = true;
     }
   };
 })().catch(e => console.warn('physics load failed', e));
+
+// ---- 🆘 SAVE मिशन: अलग-अलग विलेन से लोगों को बचाओ ----
+const AX = 0, AZ = 40, AR = 15;
+const arena = new THREE.Group(); arena.visible = false; scene.add(arena);
+{
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(AR + 1, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa8875a }));
+  floor.position.set(AX, 0.02, AZ); floor.receiveShadow = true; arena.add(floor);
+  for (let i = 0; i < 22; i++) {                 // चारों ओर जंगल
+    const a = i / 22 * Math.PI * 2, x = AX + Math.sin(a) * (AR + 2), z = AZ + Math.cos(a) * (AR + 2), h = 2.5 + (i % 3) * 0.7;
+    box(0.35, 1.6, 0.35, 0x6b4a2b, x, 0.8, z, arena);
+    mesh(new THREE.ConeGeometry(1.3, h, 10), i % 2 ? 0x2e6b30 : 0x3f8a3a, x, 1.4 + h / 2, z, arena);
+  }
+}
+const LEVELS = [
+  { title: 'SAVE THE SHOPKEEPER!', hi: 'गुंडे से दुकानदार को बचाओ', who: { color: 0x2a9d8f }, foes: ['thug'], sky: 0x87b5e0 },
+  { title: 'SAVE THE BOY!', hi: 'ज़हरीले साँप से बच्चे को बचाओ', who: { color: 0xffca3a, scale: 0.65 }, foes: ['snake'], sky: 0x9fd0a8 },
+  { title: 'SAVE THE FARMER!', hi: 'बाघ से किसान को बचाओ', who: { color: 0xf1f1e6, turban: true }, foes: ['tiger'], sky: 0xf0b27a },
+  { title: 'SAVE THE GRANDFATHER!', hi: 'दो गुंडों से दादाजी को बचाओ', who: { color: 0xb08d57, scale: 0.93, old: true }, foes: ['thug', 'thug'], sky: 0x8e7cc3 },
+  { title: 'SAVE THE DOCTOR!', hi: 'शेर से डॉक्टर को बचाओ', who: { color: 0xffffff, bag: true }, foes: ['lion'], sky: 0xd9766a },
+  { title: 'SAVE THE VILLAGE HEAD!', hi: 'बॉस कालिया और उसके बाघ से सरपंच को बचाओ', who: { color: 0xff7a00, turban: true }, foes: ['boss', 'tiger'], sky: 0x1b2340 }
+];
+const KINDS = {
+  thug:  { name: 'गुंडा',  hp: 100, speed: 1.5, range: 1.3, dmg: 10, wait: 1.7, reach: 1.9, high: 2.3 },
+  boss:  { name: 'कालिया', hp: 240, speed: 1.6, range: 1.4, dmg: 14, wait: 1.6, reach: 2.0, high: 2.5 },
+  snake: { name: 'साँप',   hp: 90,  speed: 1.3, range: 1.5, dmg: 12, wait: 1.9, reach: 2.2, high: 1.7 },
+  tiger: { name: 'बाघ',    hp: 160, speed: 2.1, range: 1.7, dmg: 13, wait: 2.0, reach: 2.5, high: 1.9 },
+  lion:  { name: 'शेर',    hp: 210, speed: 1.9, range: 1.7, dmg: 16, wait: 2.0, reach: 2.5, high: 2.1 }
+};
+
+// ---- जंगली जानवर ----
+function stripes() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f08a1d'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#1a0f05';
+  for (let y = 12; y < 256; y += 34) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y + 8); g.lineTo(0, y + 14); g.fill(); g.beginPath(); g.moveTo(256, y + 16); g.lineTo(60, y + 22); g.lineTo(256, y + 28); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeCat(lion) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); scene.add(root);
+  const col = lion ? 0xc9973f : 0xf08a1d, map = lion ? null : stripes();
+  const skin = m => { if (map) { m.material.map = map; m.material.color.set(0xffffff); } return m; };
+  const trunk = skin(mesh(new THREE.CapsuleGeometry(0.33, 0.8, 6, 16), col, 0, 0.75, -0.05, body));
+  trunk.rotation.x = Math.PI / 2;
+  const head = new THREE.Group(); head.position.set(0, 1.0, 0.78); body.add(head);
+  skin(ball(0.27, col, 0, 0, 0, head));
+  ball(0.14, 0xf6e7c8, 0, -0.09, 0.2, head);
+  ball(0.045, 0x2a1205, 0, -0.04, 0.34, head);
+  for (const s of [-1, 1]) {
+    ball(0.045, 0xffee33, s * 0.11, 0.07, 0.23, head).material.emissive.set(0x665500);
+    ball(0.018, 0x000000, s * 0.11, 0.07, 0.272, head);
+    ball(0.08, col, s * 0.18, 0.23, 0, head);
+    mesh(new THREE.ConeGeometry(0.02, 0.08, 6), 0xffffff, s * 0.06, -0.17, 0.27, head).rotation.x = Math.PI;
+  }
+  if (lion) for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ball(0.17, i % 2 ? 0x7a3f12 : 0x93511c, Math.sin(a) * 0.3, Math.cos(a) * 0.3, -0.09, head); }
+  const legs = [[-0.23, 0.38], [0.23, 0.38], [-0.23, -0.48], [0.23, -0.48]].map(([x, z]) => {
+    const l = new THREE.Group(); l.position.set(x, 0.68, z); body.add(l);
+    skin(mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.62, 10), col, 0, -0.31, 0, l));
+    ball(0.11, col, 0, -0.62, 0.05, l);
+    return l;
+  });
+  const tail = new THREE.Group(); tail.position.set(0, 0.85, -0.75); body.add(tail);
+  skin(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8), col, 0, 0.18, -0.3, tail)).rotation.x = -1;
+  ball(0.09, lion ? 0x5a2e0c : 0x1a0f05, 0, 0.4, -0.64, tail);
+  root.scale.setScalar(lion ? 1.2 : 1.1);
+  return { root, anim(f, t, moving, k) {
+    legs.forEach((l, i) => l.rotation.x = k ? (i < 2 ? -1.3 * k : 0.7 * k) : moving ? Math.sin(t * 9 + (i === 1 || i === 2 ? Math.PI : 0)) * 0.6 : 0);
+    body.position.y = k * 0.45; body.position.z = k * 0.5; body.rotation.x = -k * 0.35;
+    tail.rotation.y = Math.sin(t * 4) * 0.4;
+  } };
+}
+function makeSnake() {
+  const root = new THREE.Group(); scene.add(root);
+  const parts = Array.from({ length: 22 }, (_, i) => ball(0.17 - i * 0.0055, i % 3 ? 0x2f5d1e : 0xd8c34a, 0, 0, 0, root));
+  const head = new THREE.Group(); root.add(head);
+  ball(0.17, 0x2f5d1e, 0, 0, 0.04, head).scale.set(1, 0.65, 1.35);
+  const hood = ball(0.3, 0x3d6b24, 0, -0.17, -0.08, head); hood.scale.set(1.15, 1.15, 0.28);
+  for (const s of [-1, 1]) ball(0.04, 0xff2200, s * 0.09, 0.07, 0.2, head).material.emissive.set(0xaa1100);
+  const tongue = box(0.025, 0.012, 0.28, 0xff1133, 0, -0.04, 0.36, head);
+  root.scale.setScalar(1.25);
+  return { root, anim(f, t, moving, k) {
+    parts.forEach((s, i) => {
+      const up = Math.max(0, 1 - i / 8);          // आगे का हिस्सा उठा हुआ (फन)
+      s.position.set(Math.sin(i * 0.65 - t * (moving ? 8 : 2.5)) * 0.24 * (1 - up), 0.14 + up * up * 0.85 * (1 - 0.45 * k), -i * 0.13 * (1 - up * 0.5) + k * up * 0.75);
+    });
+    head.position.copy(parts[0].position).add(V(0, 0.09, 0.05));
+    tongue.visible = Math.sin(t * 11) > 0;
+  } };
+}
+
+// ---- लेवल ----
+let mission = null, people = null, thugs = [], level = 0;
+try { level = +localStorage.getItem('kj-level') || 0; } catch {}
+const tags = $('tags');
+function tag(cls) { const d = document.createElement('div'); d.className = 'tag ' + cls; d.innerHTML = '<b></b><i><u></u></i>'; tags.append(d); return d; }
+function setupPeople(model, person, foe) {
+  const paintIt = (m, color) => m.traverse(o => { if (o.isMesh && (o.name.toLowerCase().includes('outfit') || o.parent?.name === 'outfit')) { o.material = o.material.clone(); o.material.color.set(color); } });
+  people = makeActor(clone(person));
+  // पगड़ी, सफ़ेद बाल, लाठी, बैग
+  people.root.updateMatrixWorld(true);
+  const head = people.root.getObjectByName('Head'), e = people.root.getObjectByName('LeftEye').getWorldPosition(V(0, 0, 0));
+  const extra = people.extra = { turban: new THREE.Group(), old: new THREE.Group(), bag: new THREE.Group() };
+  for (const g of [extra.turban, extra.old]) { scene.add(g); g.position.set(0, e.y + 0.09, e.z - 0.09); }
+  mesh(new THREE.SphereGeometry(0.125, 16, 10, 0, 7, 0, 1.7), 0xd62828, 0, 0, 0, extra.turban).scale.y = 0.85;
+  mesh(new THREE.TorusGeometry(0.115, 0.03, 8, 24), 0xffca3a, 0, 0.01, 0, extra.turban).rotation.x = Math.PI / 2;
+  mesh(new THREE.SphereGeometry(0.118, 16, 10, 0, 7, 0, 1.5), 0xeeeeee, 0, 0, -0.01, extra.old);
+  ball(0.05, 0xeeeeee, 0, -0.17, 0.11, extra.old);
+  head.attach(extra.turban); head.attach(extra.old);
+  people.root.add(extra.bag);
+  box(0.3, 0.22, 0.14, 0x7a1f1f, 0.34, 0.75, 0.05, extra.bag); box(0.1, 0.03, 0.015, 0xffffff, 0.34, 0.75, 0.125, extra.bag); box(0.03, 0.1, 0.015, 0xffffff, 0.34, 0.75, 0.125, extra.bag);
+  people.paint = c => paintIt(people.root, c);
+  thugs = [0x3a1010, 0x0b2a5b].map(c => { const m = clone(foe); paintIt(m, c); const a = makeActor(m); villainLook(a); a.paint = col => paintIt(a.root, col); return a; });
+  for (const a of [people, ...thugs]) a.root.visible = false;
+}
+function unrag() {
+  if (!rag) return;
+  rag.bone[0].position.copy(rag.keep.pos); rag.bone[0].quaternion.copy(rag.keep.quat); rag = null;
+}
+function clearLevel() {
+  if (!mission) return;
+  unrag();
+  for (const f of mission.foes) { f.tag.remove(); if (f.actor) f.actor.root.visible = false; else { scene.remove(f.root); } }
+  mission.tag.remove(); people.root.visible = false;
+  mission = null; focus = null; stopZapFx();
+}
+function startLevel(n) {
+  if (!player) return;
+  if (rescue === 'carry' || zap) return say2('पहले यह काम पूरा करें, फिर मिशन शुरू करें।');
+  clearLevel(); unrag();
+  level = n; try { localStorage.setItem('kj-level', n); } catch {}
+  const L = LEVELS[n % LEVELS.length], hard = 1 + Math.floor(n / LEVELS.length) * 0.25;
+  // हीरो को हर सवारी से उतारकर मैदान में लाओ
+  state = 'free'; car = null; seat(false); glide = null; flying = false; lift = 0; vy = vx = vz = 0; moving = false; lean = 0; bike.rotation.z = 0; bike.v = 0;
+  $('fly').classList.remove('on'); $('alt').style.display = 'none'; $('help').style.display = 'none'; $('result').style.display = 'none';
+  setRun(false); player.hp = 100; player.attack = null; cineUntil = slowUntil = 0; hit = null;
+  player.root.position.set(AX - 5, 0, AZ - 3); player.root.rotation.y = 1.2;
+  camYaw = Math.atan2(-5, -3); camPitch = 0.75; camDist = 10;
+  const w = L.who;
+  people.paint(w.color); people.root.scale.setScalar(w.scale ?? 1); people.root.rotation.set(0, 0, 0);
+  people.root.position.set(AX, 0, AZ); people.root.visible = true;
+  for (const k of ['turban', 'old', 'bag']) people.extra[k].visible = !!w[k];
+  let t = 0;
+  const foes = L.foes.map((kind, i) => {
+    const K = KINDS[kind], human = kind === 'thug' || kind === 'boss';
+    const actor = human ? thugs[t++] : null;
+    const body = actor ? null : kind === 'snake' ? makeSnake() : makeCat(kind === 'lion');
+    const root = actor ? actor.root : body.root;
+    const a = 1.0 + i * 2.4;
+    root.position.set(AX + Math.sin(a) * 12, 0, AZ + Math.cos(a) * 12); root.visible = true; root.rotation.set(0, a + Math.PI, 0);
+    if (actor) { actor.paint(kind === 'boss' ? 0x050505 : i ? 0x0b2a5b : 0x3a1010); actor.attack = null; actor.hp = 1; }
+    const hp = Math.round(K.hp * hard);
+    return { kind, K, actor, body, root, hp, max: hp, cool: 1, wind: 0, stun: 0, aggro: 0, dead: 0, push: V(0, 0, 0), tag: tag('bad') };
+  });
+  mission = { L, n, foes, hp: 100, over: 0, tag: tag('good') };
+  arena.visible = true; document.body.classList.add('mission'); $('map').classList.remove('big');
+  scene.background.set(L.sky); scene.fog.color.set(L.sky);
+  $('banner').innerHTML = '<small>LEVEL ' + (n + 1) + '</small>' + L.title + '<small>' + L.hi + '</small>';
+  $('banner').classList.remove('show'); void $('banner').offsetWidth; $('banner').classList.add('show');
+  setTimeout(() => { if (mission?.n === n && !mission.over) say('बचाओ! बचाओ!', people); }, 300);
+}
+function exitMission() {
+  clearLevel(); arena.visible = false; document.body.classList.remove('mission'); $('result').style.display = 'none';
+  scene.background.set(0x87b5e0); scene.fog.color.set(0x87b5e0);
+  state = 'free'; player.hp = 100; player.root.position.set(0, 0, -6); camDist = 6.3;
+}
+function finish(won, why) {
+  const m = mission; if (m.over) return;
+  m.over = 1; m.won = won;
+  const stars = m.hp > 70 ? 3 : m.hp > 35 ? 2 : 1;
+  if (won) {
+    setMood('happy');
+    focus = { a: people, until: performance.now() + say('धन्यवाद! आपने मेरी जान बचा ली।', people) + 400 };
+    try { localStorage.setItem('kj-level', m.n + 1); } catch {}
+  }
+  setTimeout(() => {
+    if (mission !== m) return;
+    $('rTitle').textContent = won ? 'SAVED! ' + '⭐'.repeat(stars) : 'TRY AGAIN!';
+    $('rText').textContent = won ? 'शाबाश सुपर हीरो! लेवल ' + (m.n + 1) + ' पूरा हुआ।' : why;
+    $('rGo').textContent = won ? '▶️ अगला लेवल' : '🔁 फिर कोशिश करें';
+    $('result').style.display = 'flex';
+  }, won ? 2600 : 1200);
+}
+function damageFoe(f, dmg, force, big) {
+  const d = f.root.position.clone().sub(player.root.position).setY(0).normalize();
+  f.hp = Math.max(0, f.hp - dmg); f.aggro = 4; f.stun = Math.max(f.stun, big ? 1 : 0.35); f.wind = 0;
+  f.push.copy(d).multiplyScalar(force);
+  shake = big ? 0.2 : 0.07; thump(big);
+  $('boom').textContent = !f.hp ? 'खेल खत्म!' : big ? 'धड़ाम!' : 'ढिशूम!';
+  boomUntil = performance.now() + 500;
+  for (let i = 0; i < 8; i++) {
+    const s = box(0.08, 0.08, 0.08, i % 2 ? 0xffc400 : 0xffffff, f.root.position.x, 1, f.root.position.z);
+    bits.push({ m: s, v: V(Math.random() * 6 - 3, Math.random() * 4, Math.random() * 6 - 3), life: 0.8 });
+  }
+  if (f.actor && !rag && (big || !f.hp)) { f.actor.attack = null; f.actor.hp = f.hp; fall(f.actor, d.multiplyScalar(5).setY(3), 1.4); f.push.set(0, 0, 0); f.stun = 1.8; }
+  if (!f.hp) f.dead = 0.001;
+  if (mission.foes.every(o => !o.hp)) finish(true);
+}
+const nearestFoe = () => {
+  const p = player.root.position;
+  return mission.foes.filter(f => f.hp).sort((a, b) => a.root.position.distanceTo(p) - b.root.position.distanceTo(p))[0];
+};
+function missionAttack(damage) {
+  const f = nearestFoe(); if (!f || mission.over) return;
+  const d = f.root.position.clone().sub(player.root.position).setY(0);
+  if (d.length() > f.K.reach) return;
+  player.root.rotation.y = Math.atan2(d.x, d.z);
+  const at = performance.now();
+  mission.pending = { f, damage, at: at + 180 };
+}
+let zapFx = 0, zapFoe = null;
+function stopZapFx() { zapFx = 0; zapFoe = null; rod.visible = sparks.visible = false; zapLight.intensity = 0; }
+function missionZap() {
+  const now = performance.now(), f = nearestFoe();
+  if (mission.over || !f || player.attack || flying) return;
+  if (now < zapReady) return say2('⚡ बैटरी चार्ज हो रही है...');
+  const d = f.root.position.clone().sub(player.root.position).setY(0);
+  if (d.length() > 3.5) return say2('⚡ दुश्मन के पास जाओ!');
+  player.root.rotation.y = Math.atan2(d.x, d.z); player.attack = 'zap'; player.t = 0; zapReady = now + 5000;
+  zapFx = now + 700; zapFoe = f; buzz();
+  damageFoe(f, 50, 1, true); f.stun = 2.5;
+}
+function megaKick() {
+  const f = nearestFoe(); if (!f || mission.over || player.attack || flying) return;
+  const p = player.root.position, d = f.root.position.clone().sub(p).setY(0);
+  player.root.rotation.y = Math.atan2(d.x, d.z);
+  p.addScaledVector(d.clone().normalize(), Math.max(0, d.length() - 1.3));
+  dhamakaAt = performance.now() + 8000; vy = 4.5; grounded = false; player.attack = 'kick'; player.t = 0;
+  slowUntil = performance.now() + 900;
+  damageFoe(f, 60, 7, true);
+}
+function updateMission(dt, now) {
+  const m = mission; if (!m) return;
+  const p = player.root.position, v = people.root.position, t = now / 1000;
+  const inside = (q, r = AR) => { const x = q.x - AX, z = q.z - AZ, d = Math.hypot(x, z); if (d > r) { q.x = AX + x / d * r; q.z = AZ + z / d * r; } };
+  inside(p);
+  if (m.pending && now >= m.pending.at) { const h = m.pending; m.pending = null; if (h.f.hp) damageFoe(h.f, h.damage, h.damage > 25 ? 5 : 2.5, h.damage > 35 || h.f.hp <= h.damage); }
+  if (player.attack === 'zap' && now > zapFx) player.attack = null;
+  let close = null, gap = 99;
+  for (const f of m.foes) {
+    const e = f.root.position, ragged = rag && rag.a === f.actor;
+    if (f.hp && e.distanceTo(v) < gap) { gap = e.distanceTo(v); close = f; }
+    let speed = 0, k = 0;
+    f.stun -= dt; f.aggro -= dt;
+    if (f.hp && !m.over && f.stun <= 0 && !ragged) {
+      const hero = f.aggro > 0 && !flying;
+      const goal = hero ? p : v, d = goal.clone().sub(e).setY(0), dist = d.length();
+      f.root.rotation.y = turnTo(f.root.rotation.y, Math.atan2(d.x, d.z), dt * 8);
+      if (f.wind > 0) {                        // वार करने से पहले रुके: बचने का मौका
+        f.wind -= dt; k = Math.sin((1 - Math.max(0, f.wind) / 0.55) * Math.PI);
+        if (f.wind <= 0.2 && !f.struck && dist < f.K.range + 0.4) {
+          f.struck = true; thump(false);
+          if (hero) { player.hp -= blocking ? 2 : f.K.dmg; shake = 0.1; } else { m.hp -= f.K.dmg; if (m.hp > 0) say('आह! बचाओ!', people); }
+        }
+      } else if (dist > f.K.range) { e.addScaledVector(d.normalize(), f.K.speed * dt); speed = 1; }
+      else if ((f.cool -= dt) <= 0) {
+        f.cool = f.K.wait; f.wind = 0.55; f.struck = false;
+        if (f.actor) { f.actor.attack = ['punch', 'kick', 'cross'][Math.floor(Math.random() * 3)]; f.actor.t = 0; }
+      }
+    }
+    if (!ragged) { e.addScaledVector(f.push, dt); }
+    f.push.multiplyScalar(Math.max(0, 1 - 4 * dt)); inside(e);
+    if (f.actor) {
+      if (!ragged) {
+        animate(f.actor, dt, speed, null);
+        f.actor.root.rotation.x = f.hp ? 0 : -1.5; if (!f.hp) e.y = 0.15;
+      }
+      updateFace(f.actor, dt, 'angry');
+    } else {
+      f.body.anim(f, t, speed, f.hp ? k : 0);
+      if (f.dead) { f.dead = Math.min(1, f.dead + dt * 2); f.root.rotation.z = f.dead * 1.45; e.y = f.dead * 0.3; }
+    }
+  }
+  // पीड़ित: डरकर पीछे हटे
+  let pose = m.over && m.won ? 'wave' : null;
+  if (close && !m.over) {
+    const d = close.root.position.clone().sub(v).setY(0);
+    people.root.rotation.y = Math.atan2(d.x, d.z);
+    if (gap < 6) pose = 'scared';
+    if (gap < 4 && gap > 1.5) { v.addScaledVector(d.normalize(), -0.45 * dt); inside(v, AR - 4); }
+  }
+  animate(people, dt, 0, pose);
+  updateFace(people, dt, m.over && m.won ? 'happy' : null);
+  if (!m.over) { if (m.hp <= 0) finish(false, 'पीड़ित घायल हो गया। विलेन को जल्दी रोको!'); else if (player.hp <= 0) finish(false, 'हीरो थक गया। 🛡️ बचाव का इस्तेमाल करो!'); }
+  if (zapFx > now && zapFoe) {
+    player.root.updateMatrixWorld(true);
+    const hand = player.root.getObjectByName('RightHand').getWorldPosition(V(0, 0, 0)), end = zapFoe.root.position.clone().add(V(0, 0.8, 0));
+    const dir = end.clone().sub(hand).normalize(), tip = hand.clone().addScaledVector(dir, 0.8);
+    rod.visible = sparks.visible = true; span(rodCore, hand, tip); span(rodGlow, hand, tip); span(rodGrip, hand, hand.clone().addScaledVector(dir, 0.15));
+    let from = tip;
+    arcs.forEach((a, i) => { const to = tip.clone().lerp(end, (i % 10 + 1) / 10).add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(i % 10 === 9 ? 0 : 0.4)); if (i % 10 === 0) from = tip; span(a, from, to); from = to; });
+    zapLight.position.copy(end); zapLight.intensity = 6 + Math.random() * 15;
+  } else if (zapFoe) stopZapFx();
+}
+// नाम और जान की पट्टी, सिर के ऊपर
+function labels() {
+  const m = mission; if (!m) return;
+  camera.updateMatrixWorld();
+  const place = (el, at, text, pct) => {
+    const q = at.project(camera), on = q.z < 1;
+    el.style.display = on ? 'block' : 'none';
+    el.style.left = THREE.MathUtils.clamp((q.x + 1) / 2 * innerWidth, 80, innerWidth - 80) + 'px';
+    el.style.top = THREE.MathUtils.clamp((1 - q.y) / 2 * innerHeight, 120, innerHeight - 320) + 'px';
+    el.querySelector('b').textContent = text; el.querySelector('u').style.width = Math.max(0, pct) + '%';
+  };
+  place(m.tag, people.root.position.clone().add(V(0, 2.15 * people.root.scale.y, 0)), m.over && m.won ? '✅ SAVED!' : '🆘 ' + m.L.title, m.hp);
+  for (const f of m.foes) {
+    if (!f.hp) { f.tag.style.display = 'none'; continue; }
+    place(f.tag, f.root.position.clone().add(V(0, f.K.high, 0)), (f.wind > 0 ? '❗ ' : '') + f.K.name, f.hp / f.max * 100);
+  }
+}
+$('saveBtn').onclick = () => mission ? exitMission() : startLevel(level);
+$('goSave').onclick = () => { startMusic(); if (player) { $('help').style.display = 'none'; startLevel(level); } };
+$('rGo').onclick = () => startLevel(mission.won ? mission.n + 1 : mission.n);
+$('rExit').onclick = exitMission;
 
 const clock = new THREE.Clock();
 let last = '';
@@ -1678,7 +2023,7 @@ renderer.setAnimationLoop(() => {
 
     // ગુંડો
     let foeSpeed = 0;
-    enemy.root.visible = step >= 1;
+    enemy.root.visible = step >= 1 && !mission;
     if (foeOn() && !rag && state === 'free' && now >= cineUntil && !hit && enemy.root.position.y === 0) {
       const e = enemy.root.position;
       const d = p.clone().sub(e).setY(0), dist = d.length();
@@ -1695,6 +2040,7 @@ renderer.setAnimationLoop(() => {
     updateFight(dt, real, now);
     updateRag(dt);
     updateZap(now);
+    updateMission(dt, now);
 
     updateFace(player, dt, now < moodUntil ? mood : null, chewing);
     for (const a of [victim, ...homes.map(h => h.who)]) updateFace(a, dt, null);
@@ -1728,9 +2074,9 @@ renderer.setAnimationLoop(() => {
 
     // સ્ક્રીન પરની માહિતી
     const t = tasks[step];
-    beacon.visible = !!t.at && state === 'free';
+    beacon.visible = !mission && !!t.at && state === 'free';
     if (step === 2) t.at.x = bus.position.x;
-    drawMap(t.at);
+    drawMap(mission ? people.root.position : t.at);
     let hint = '';
     if (t.at) {
       beacon.position.set(t.at.x, 7, t.at.z);
@@ -1738,14 +2084,15 @@ renderer.setAnimationLoop(() => {
       if (dist > 2) hint = '🎯 ' + way(t.at.x, t.at.z, p);
     }
     sos.position.set(HX, 21, HZ);
-    sos.visible = rescue === 'wait';
+    sos.visible = !mission && rescue === 'wait';
     showButtons();
     if (state === 'bike' || state === 'car') hint = Math.round(Math.abs((state === 'bike' ? bike : car).v ?? 0) * 3.6) + ' km/h';
     if (state === 'bus' || state === 'boat') hint = moving ? 'सफ़र जारी है... रोकने के लिए ⏸️ दबाएँ' : '▶️ चालू करो दबाएँ';
     if (state === 'shop') hint = 'रंग बदलकर देखें, पसंद आए तो ✅ ले लो';
     if (state === 'eat') hint = menu[meal.kind].gu + ': ' + (meal.bite + 1) + ' / ' + menu[meal.kind].bites;
     if (state === 'free' && rescue !== 'done') hint += (hint ? ' | ' : '') + (rescue === 'carry' ? '🤝 आग से दूर उतारें' : '🔥 आदमी फँसा है: ' + way(HX, HZ, p));
-    const ui = [t.text, now < noteUntil ? note : hint, '❤️ ' + Math.ceil(player.hp),
+    if (mission) hint = '🎯 ' + way(people.root.position.x, people.root.position.z, p);
+    const ui = [mission ? 'लेवल ' + (mission.n + 1) + ': ' + mission.L.hi : t.text, now < noteUntil ? note : hint, '❤️ ' + Math.ceil(player.hp),
                 foeOn() ? '😈 ' + foeName + ' ' + enemy.hp : ''];
     if (ui.join('|') !== last) {
       last = ui.join('|');
@@ -1757,6 +2104,7 @@ renderer.setAnimationLoop(() => {
     camera.position.copy(car.g.localToWorld(V(-0.35, 1.27, -0.2)));
     camera.lookAt(car.g.localToWorld(V(-0.25, 1.05, 3)));
   }
+  if (player) labels();
   renderer.render(scene, camera);
 });
 </script>
